@@ -103,17 +103,24 @@ function SignPage() {
 
   const totals = computeTotals(items, doc.discounts || [], doc.tax_rate);
   const docAmounts = docDiscountAmounts(items, doc.discounts || []);
+  const isEstimate = doc.kind === "estimate";
+  const titleLabel = isEstimate ? "Estimate" : "Invoice";
 
   return (
     <div className="min-h-screen bg-muted/30 py-8 px-4">
       <div className="mx-auto max-w-2xl space-y-4">
         <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Estimate {doc.doc_number}</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              For {doc.client_name || "you"} · Issued {doc.issue_date || "—"}
-              {doc.due_date ? ` · Valid until ${doc.due_date}` : ""}
-            </p>
+          <CardHeader className="flex flex-row items-start justify-between gap-2">
+            <div>
+              <CardTitle className="text-lg">{titleLabel} {doc.doc_number}</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                For {doc.client_name || "you"} · Issued {doc.issue_date || "—"}
+                {doc.due_date ? ` · ${isEstimate ? "Valid until" : "Due"} ${doc.due_date}` : ""}
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => window.print()} className="print:hidden">
+              Print / PDF
+            </Button>
           </CardHeader>
           <CardContent className="text-sm space-y-4">
             <table className="w-full">
@@ -157,7 +164,7 @@ function SignPage() {
           </CardContent>
         </Card>
 
-        {doc.signed_at ? (
+        {!isEstimate ? null : doc.signed_at ? (
           <Card>
             <CardHeader><CardTitle className="text-base">Approved</CardTitle></CardHeader>
             <CardContent className="text-sm space-y-2">
@@ -186,7 +193,7 @@ function SignPage() {
                 By signing you approve this estimate. Your name, signature, IP address, date, time and device information are recorded.
               </p>
               <Button className="w-full" onClick={submit} disabled={submitting}>
-                {submitting ? "Submitting…" : "Approve & sign"}
+                {submitting ? "Submitting…" : "Approve estimate"}
               </Button>
             </CardContent>
           </Card>

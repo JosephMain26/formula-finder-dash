@@ -1539,6 +1539,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          parent_id: string | null
           sort_order: number
           updated_at: string
         }
@@ -1547,6 +1548,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          parent_id?: string | null
           sort_order?: number
           updated_at?: string
         }
@@ -1555,10 +1557,19 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          parent_id?: string | null
           sort_order?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "product_categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "product_categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       products: {
         Row: {
@@ -1568,6 +1579,8 @@ export type Database = {
           description: string | null
           id: string
           name: string
+          photo_path: string | null
+          sku: string | null
           sort_order: number
           unit: string | null
           unit_price: number
@@ -1580,6 +1593,8 @@ export type Database = {
           description?: string | null
           id?: string
           name: string
+          photo_path?: string | null
+          sku?: string | null
           sort_order?: number
           unit?: string | null
           unit_price?: number
@@ -1592,6 +1607,8 @@ export type Database = {
           description?: string | null
           id?: string
           name?: string
+          photo_path?: string | null
+          sku?: string | null
           sort_order?: number
           unit?: string | null
           unit_price?: number

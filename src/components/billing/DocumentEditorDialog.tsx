@@ -6,11 +6,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, BookmarkPlus } from "lucide-react";
+import { Plus, Trash2, BookmarkPlus, UserPlus } from "lucide-react";
 import { loadProductCategories, loadProducts, categoryLabel, createProduct, type Product, type ProductCategory } from "@/lib/products";
 import { JobPhotosField } from "@/components/JobPhotosField";
 import { loadBillingTemplates, type BillingTemplate } from "@/lib/settings";
 import { toast } from "sonner";
+import type { SmartDraftResult } from "./SmartCreateBox";
 import {
   computeTotals, docDiscountAmounts, emptyItem, itemNet, loadItems, makeId, money,
   newDoc, nextDocNumber, saveDocument,
@@ -20,18 +21,33 @@ import {
 type ClientRow = { id: string; name: string; phone: string | null; email: string | null; address: string | null };
 type JobRow = { id: string; po_number: string | null; job_date: string | null; address: string | null; price: number | null };
 
+export type SavedDocResult = {
+  id: string;
+  isNew: boolean;
+  unsavedItems: { description: string; unit_price: number }[];
+};
+
 interface Props {
   kind: DocKind;
   doc?: BillingDoc;
-  trigger: ReactNode;
-  onSaved: () => void;
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (v: boolean) => void;
+  initialDraft?: SmartDraftResult | null;
+  onSaved: (res?: SavedDocResult) => void;
   presetJobId?: string | null;
 }
 
-export function DocumentEditorDialog({ kind, doc, trigger, onSaved, presetJobId }: Props) {
-  const [open, setOpen] = useState(false);
+export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen, onOpenChange, initialDraft, onSaved, presetJobId }: Props) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
+  const setOpen = (v: boolean) => {
+    if (onOpenChange) onOpenChange(v);
+    else setInternalOpen(v);
+  };
+  const activeKind: DocKind = initialDraft?.kind ?? doc?.kind ?? kind;
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState<BillingDoc>(doc ?? newDoc(kind, ""));
+  const [form, setForm] = useState<BillingDoc>(doc ?? newDoc(activeKind, ""));
   const [items, setItems] = useState<BillingItem[]>([emptyItem(0)]);
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [jobs, setJobs] = useState<JobRow[]>([]);
@@ -39,9 +55,13 @@ export function DocumentEditorDialog({ kind, doc, trigger, onSaved, presetJobId 
   const [products, setProducts] = useState<Product[]>([]);
   const [cats, setCats] = useState<ProductCategory[]>([]);
   const [catFilter, setCatFilter] = useState<string>("all");
+  const [addingClient, setAddingClient] = useState(false);
+  const [newClient, setNewClient] = useState({ name: "", phone: "", email: "", address: "" });
+  const [creatingClient, setCreatingClient] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setAddingClient(false);
     (supabase as any).from("clients").select("id,name,phone,email,address").order("name")
       .then(({ data }: any) => setClients((data as ClientRow[]) || []));
     (supabase as any).from("jobs").select("id,po_number,job_date,address,price")
@@ -55,15 +75,30 @@ export function DocumentEditorDialog({ kind, doc, trigger, onSaved, presetJobId 
       setForm(doc);
       loadItems(doc.id).then((rows) => setItems(rows.length ? rows : [emptyItem(0)]));
     } else {
-      Promise.all([nextDocNumber(kind), loadBillingTemplates()]).then(([n, tpl]) => {
+      Promise.all([nextDocNumber(activeKind), loadBillingTemplates()]).then(([n, tpl]) => {
         setTemplates(tpl);
         const pick = (k: "notes" | "terms") =>
-          tpl.find((t) => t.kind === k && t.isDefault && (t.appliesTo === "both" || t.appliesTo === kind))?.body ?? null;
-        setForm({ ...newDoc(kind, n), job_id: presetJobId ?? null, notes: pick("notes"), terms: pick("terms") });
+          tpl.find((t) => t.kind === k && t.isDefault && (t.appliesTo === "both" || t.appliesTo === activeKind))?.body ?? null;
+        const base = { ...newDoc(activeKind, n), job_id: presetJobId ?? null, notes: pick("notes"), terms: pick("terms") };
+        if (initialDraft) {
+          setForm({
+            ...base,
+            client_id: initialDraft.client_id,
+            client_name: initialDraft.client_name,
+            client_email: initialDraft.client_email,
+            client_phone: initialDraft.client_phone,
+            client_address: initialDraft.client_address,
+            notes: initialDraft.notes || base.notes,
+            tax_rate: initialDraft.tax_rate,
+            discounts: initialDraft.discounts,
+          });
+        } else {
+          setForm(base);
+        }
       });
-      setItems([emptyItem(0)]);
+      setItems(initialDraft?.items.length ? initialDraft.items : [emptyItem(0)]);
     }
-  }, [open, doc, kind, presetJobId]);
+  }, [open, doc, activeKind, presetJobId, initialDraft]);
 
   const totals = useMemo(() => computeTotals(items, form.discounts, form.tax_rate), [items, form.discounts, form.tax_rate]);
   const docAmounts = useMemo(() => docDiscountAmounts(items, form.discounts), [items, form.discounts]);
@@ -98,6 +133,44 @@ export function DocumentEditorDialog({ kind, doc, trigger, onSaved, presetJobId 
     }
   }
 
+  async function handleQuickCreateClient() {
+    const name = newClient.name.trim();
+    if (!name) { toast.error("Client name is required."); return; }
+    setCreatingClient(true);
+    try {
+      const { data: user } = await supabase.auth.getUser();
+      const { data, error } = await (supabase as any)
+        .from("clients")
+        .insert({
+          name,
+          phone: newClient.phone.trim() || null,
+          email: newClient.email.trim() || null,
+          address: newClient.address.trim() || null,
+          created_by: user?.user?.id ?? null,
+        })
+        .select("id,name,phone,email,address")
+        .single();
+      if (error) throw error;
+      const created = data as ClientRow;
+      setClients((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+      setForm((p) => ({
+        ...p,
+        client_id: created.id,
+        client_name: created.name,
+        client_email: created.email,
+        client_phone: created.phone,
+        client_address: created.address,
+      }));
+      setNewClient({ name: "", phone: "", email: "", address: "" });
+      setAddingClient(false);
+      toast.success(`Client "${created.name}" added`);
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to add client");
+    } finally {
+      setCreatingClient(false);
+    }
+  }
+
   function addDiscount() {
     const d: DiscountRule = { id: makeId(), label: "Discount", type: "percent", value: 0 };
     set("discounts", [...(form.discounts || []), d]);
@@ -108,16 +181,22 @@ export function DocumentEditorDialog({ kind, doc, trigger, onSaved, presetJobId 
   }
 
   async function save() {
-    if (items.every((i) => !i.description.trim() && !Number(i.unit_price))) {
+    const validItems = items.filter((i) => i.description.trim() || Number(i.unit_price));
+    if (validItems.length === 0) {
       toast.error("Add at least one line item.");
       return;
     }
     setSaving(true);
     try {
-      await saveDocument(form, items.filter((i) => i.description.trim() || Number(i.unit_price)));
-      toast.success(`${kind === "estimate" ? "Estimate" : "Invoice"} saved`);
+      const isNew = !doc?.id;
+      const savedId = await saveDocument(form, validItems);
+      const existingNames = new Set(products.map((p) => p.name.trim().toLowerCase()));
+      const unsavedItems = validItems
+        .filter((i) => i.description.trim() && !existingNames.has(i.description.trim().toLowerCase()))
+        .map((i) => ({ description: i.description.trim(), unit_price: Number(i.unit_price) || 0 }));
+      toast.success(`${activeKind === "estimate" ? "Estimate" : "Invoice"} saved`);
       setOpen(false);
-      onSaved();
+      onSaved({ id: savedId, isNew, unsavedItems });
     } catch (e: any) {
       toast.error(e?.message || "Failed to save");
     } finally {
@@ -127,17 +206,28 @@ export function DocumentEditorDialog({ kind, doc, trigger, onSaved, presetJobId 
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto w-[calc(100vw-1rem)] sm:w-[calc(100%-2rem)]">
         <DialogHeader>
           <DialogTitle>
-            {doc?.id ? "Edit" : "New"} {kind === "estimate" ? "estimate" : "invoice"} {form.doc_number && `· ${form.doc_number}`}
+            {doc?.id ? "Edit" : "New"} {activeKind === "estimate" ? "estimate" : "invoice"} {form.doc_number && `· ${form.doc_number}`}
           </DialogTitle>
         </DialogHeader>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label className="text-xs">Client</Label>
+            <div className="flex items-center justify-between mb-1">
+              <Label className="text-xs">Client</Label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs"
+                onClick={() => setAddingClient((v) => !v)}
+              >
+                <UserPlus className="h-3 w-3 mr-1" /> {addingClient ? "Cancel" : "New client"}
+              </Button>
+            </div>
             <Select
               value={form.client_id || "__none__"}
               onValueChange={(id) => {
@@ -156,6 +246,19 @@ export function DocumentEditorDialog({ kind, doc, trigger, onSaved, presetJobId 
                 {clients.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
+            {addingClient && (
+              <div className="mt-2 rounded-md border bg-muted/40 p-2.5 space-y-2">
+                <Input placeholder="Client name *" value={newClient.name} onChange={(e) => setNewClient((p) => ({ ...p, name: e.target.value }))} className="h-8 text-xs" />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Input placeholder="Phone" value={newClient.phone} onChange={(e) => setNewClient((p) => ({ ...p, phone: e.target.value }))} className="h-8 text-xs" />
+                  <Input placeholder="Email" type="email" value={newClient.email} onChange={(e) => setNewClient((p) => ({ ...p, email: e.target.value }))} className="h-8 text-xs" />
+                </div>
+                <Input placeholder="Address" value={newClient.address} onChange={(e) => setNewClient((p) => ({ ...p, address: e.target.value }))} className="h-8 text-xs" />
+                <Button type="button" size="sm" className="h-7 text-xs w-full" onClick={handleQuickCreateClient} disabled={creatingClient}>
+                  {creatingClient ? "Adding…" : "Save & select client"}
+                </Button>
+              </div>
+            )}
           </div>
           <div>
             <Label className="text-xs">Linked job (optional)</Label>
@@ -199,7 +302,7 @@ export function DocumentEditorDialog({ kind, doc, trigger, onSaved, presetJobId 
             <Input type="date" value={form.issue_date || ""} onChange={(e) => set("issue_date", e.target.value)} />
           </div>
           <div>
-            <Label className="text-xs">{kind === "invoice" ? "Due date" : "Valid until"}</Label>
+            <Label className="text-xs">{activeKind === "invoice" ? "Due date" : "Valid until"}</Label>
             <Input type="date" value={form.due_date || ""} onChange={(e) => set("due_date", e.target.value)} />
           </div>
         </div>
@@ -213,7 +316,7 @@ export function DocumentEditorDialog({ kind, doc, trigger, onSaved, presetJobId 
                 <SelectTrigger className="h-8 w-[170px] text-xs"><SelectValue placeholder="Category" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All categories</SelectItem>
-                  {cats.map((c) => <SelectItem key={c.id} value={c.id}>{categoryLabel(c)}</SelectItem>)}
+                  {cats.map((c) => <SelectItem key={c.id} value={c.id}>{categoryLabel(c, cats)}</SelectItem>)}
                 </SelectContent>
               </Select>
               <Select value="" onValueChange={addFromCatalog}>
@@ -222,7 +325,9 @@ export function DocumentEditorDialog({ kind, doc, trigger, onSaved, presetJobId 
                   {products
                     .filter((p) => p.active && (catFilter === "all" || p.category_id === catFilter))
                     .map((p) => (
-                      <SelectItem key={p.id} value={p.id}>{p.name} · {money(Number(p.unit_price) || 0)}</SelectItem>
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}{p.sku ? ` (${p.sku})` : ""} · {money(Number(p.unit_price) || 0)}
+                      </SelectItem>
                     ))}
                   {products.filter((p) => p.active && (catFilter === "all" || p.category_id === catFilter)).length === 0 && (
                     <SelectItem value="__empty__" disabled>No products in catalog</SelectItem>
@@ -345,18 +450,18 @@ export function DocumentEditorDialog({ kind, doc, trigger, onSaved, presetJobId 
             <div>
               <div className="flex items-center justify-between gap-2">
                 <Label className="text-xs">Notes</Label>
-                <TemplatePicker templates={templates} kind="notes" docKind={kind} onPick={(b) => set("notes", b)} />
+                <TemplatePicker templates={templates} kind="notes" docKind={activeKind} onPick={(b) => set("notes", b)} />
               </div>
               <Textarea rows={2} value={form.notes || ""} onChange={(e) => set("notes", e.target.value)} />
             </div>
             <div>
               <div className="flex items-center justify-between gap-2">
                 <Label className="text-xs">Terms</Label>
-                <TemplatePicker templates={templates} kind="terms" docKind={kind} onPick={(b) => set("terms", b)} />
+                <TemplatePicker templates={templates} kind="terms" docKind={activeKind} onPick={(b) => set("terms", b)} />
               </div>
               <Textarea rows={2} value={form.terms || ""} onChange={(e) => set("terms", e.target.value)} />
             </div>
-            {kind === "invoice" && (
+            {activeKind === "invoice" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <Label className="text-xs">Amount paid</Label>

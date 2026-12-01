@@ -217,6 +217,13 @@ export async function loadDocumentsForJob(jobId: string): Promise<BillingDoc[]> 
   return ((data as any[]) || []).map(mapDoc);
 }
 
+export async function loadDocumentById(id: string): Promise<BillingDoc | null> {
+  const { data, error } = await (supabase as any)
+    .from("billing_documents").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data ? mapDoc(data) : null;
+}
+
 export async function loadItems(documentId: string): Promise<BillingItem[]> {
   const { data, error } = await (supabase as any)
     .from("billing_items").select("*").eq("document_id", documentId).order("sort_order");

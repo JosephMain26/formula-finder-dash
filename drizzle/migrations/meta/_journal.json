@@ -43,6 +43,13 @@
       "when": 1795657103046,
       "tag": "0005_private_w9_details",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796094293261,
+      "tag": "0006_billing_products_sku_photos_subcategories",
+      "breakpoints": true
     }
   ]
 }

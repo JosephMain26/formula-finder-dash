@@ -38,6 +38,13 @@ export const getPublicDocument = createServerFn({ method: "POST" })
     return { ok: true as const, doc, items: (items as any[]) || [] };
   });
 
+const SENDER_DOMAIN = "notify.gedatajob.com";
+const FROM_ADDRESS = `Estimates <reports@${SENDER_DOMAIN}>`;
+
+function esc(s: string) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
 /** Client-side approval: records name, drawn signature, IP, time and device. */
 export const signDocument = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => SignSchema.parse(input))
@@ -45,7 +52,7 @@ export const signDocument = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: doc, error } = await (supabaseAdmin as any)
       .from("billing_documents")
-      .select("id, status, signed_at, share_expires_at")
+      .select("id, kind, doc_number, client_name, total, job_id, created_by, status, signed_at, share_expires_at")
       .eq("share_token", data.token)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -85,5 +92,59 @@ export const signDocument = createServerFn({ method: "POST" })
       })
       .eq("id", doc.id);
     if (upErr) throw new Error(upErr.message);
+
+    // Notify admins in-app and via email (best-effort so client approval always succeeds)
+    try {
+      const totalStr = `$${Number(doc.total || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const label = `${doc.doc_number || "Estimate"}`;
+      await (supabaseAdmin as any).from("app_alerts").insert({
+        title: `Estimate ${label} approved`,
+        body: `${data.fullName} signed and approved ${label} (${totalStr})${doc.client_name ? ` for ${doc.client_name}` : ""}.`,
+        job_id: doc.job_id || null,
+      });
+
+      const { data: adminRoles } = await (supabaseAdmin as any)
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "admin");
+      const ids = new Set<string>(((adminRoles as any[]) || []).map((r) => r.user_id).filter(Boolean));
+      if (doc.created_by) ids.add(doc.created_by);
+      if (ids.size > 0) {
+        const { data: profs } = await (supabaseAdmin as any)
+          .from("profiles")
+          .select("email")
+          .in("id", Array.from(ids));
+        const emails = Array.from(
+          new Set(((profs as any[]) || []).map((p) => (p.email || "").trim().toLowerCase()).filter(Boolean)),
+        );
+        const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#ffffff;color:#111827">
+          <h2 style="margin:0 0 12px">Estimate Approved</h2>
+          <p style="margin:0 0 12px"><strong>${esc(data.fullName)}</strong> has signed and approved estimate <strong>${esc(label)}</strong>.</p>
+          <p style="margin:0 0 6px"><strong>Client:</strong> ${esc(doc.client_name || "—")}</p>
+          <p style="margin:0 0 6px"><strong>Total:</strong> ${esc(totalStr)}</p>
+          <p style="margin:0 0 16px"><strong>Signed at:</strong> ${esc(new Date().toLocaleString("en-US"))}</p>
+          <p style="margin:0;color:#6b7280;font-size:13px">Open Estimates &amp; Invoices in your dashboard to view the signature or convert it to an invoice.</p>
+        </div>`;
+        for (const to of emails) {
+          await supabaseAdmin.rpc("enqueue_email" as any, {
+            queue_name: "transactional_emails",
+            payload: {
+              to,
+              from: FROM_ADDRESS,
+              sender_domain: SENDER_DOMAIN,
+              subject: `Estimate ${label} approved by ${data.fullName}`,
+              html,
+              label: "estimate_approved",
+              purpose: "transactional",
+              queued_at: new Date().toISOString(),
+              message_id: `estimate-approved-${doc.id}-${to}`,
+            },
+          } as any);
+        }
+      }
+    } catch (notifyErr) {
+      console.error("Failed to send estimate approval notification:", notifyErr);
+    }
+
     return { ok: true as const };
   });
