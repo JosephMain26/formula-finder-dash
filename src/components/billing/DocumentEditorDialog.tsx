@@ -24,7 +24,7 @@ type JobRow = { id: string; po_number: string | null; job_date: string | null; a
 export type SavedDocResult = {
   id: string;
   isNew: boolean;
-  unsavedItems: { description: string; unit_price: number }[];
+  unsavedItems: { name: string; description: string; unit_price: number }[];
 };
 
 interface Props {
@@ -113,16 +113,26 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
     const p = products.find((x) => x.id === id);
     if (!p) return;
     setItems((prev) => {
-      const base = prev.filter((i) => i.description.trim() || Number(i.unit_price));
-      return [...base, { ...emptyItem(base.length), description: p.name, unit_price: Number(p.unit_price) || 0 }];
+      const base = prev.filter((i) => i.name.trim() || i.description.trim() || Number(i.unit_price));
+      return [
+        ...base,
+        {
+          ...emptyItem(base.length),
+          name: p.name,
+          description: p.description || "",
+          unit_price: Number(p.unit_price) || 0,
+        },
+      ];
     });
   }
 
   async function saveItemToCatalog(it: BillingItem) {
-    if (!it.description.trim()) return toast.error("Add a description first");
+    const name = (it.name || it.description).trim();
+    if (!name) return toast.error("Add an item name first");
     try {
       const created = await createProduct({
-        name: it.description.trim(),
+        name,
+        description: it.description.trim() || null,
         unit_price: Number(it.unit_price) || 0,
         category_id: catFilter !== "all" ? catFilter : null,
       });
@@ -181,7 +191,7 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
   }
 
   async function save() {
-    const validItems = items.filter((i) => i.description.trim() || Number(i.unit_price));
+    const validItems = items.filter((i) => i.name.trim() || i.description.trim() || Number(i.unit_price));
     if (validItems.length === 0) {
       toast.error("Add at least one line item.");
       return;
@@ -192,8 +202,12 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
       const savedId = await saveDocument(form, validItems);
       const existingNames = new Set(products.map((p) => p.name.trim().toLowerCase()));
       const unsavedItems = validItems
-        .filter((i) => i.description.trim() && !existingNames.has(i.description.trim().toLowerCase()))
-        .map((i) => ({ description: i.description.trim(), unit_price: Number(i.unit_price) || 0 }));
+        .map((i) => ({
+          name: (i.name || i.description).trim(),
+          description: i.description.trim(),
+          unit_price: Number(i.unit_price) || 0,
+        }))
+        .filter((i) => i.name && !existingNames.has(i.name.toLowerCase()));
       toast.success(`${activeKind === "estimate" ? "Estimate" : "Invoice"} saved`);
       setOpen(false);
       onSaved({ id: savedId, isNew, unsavedItems });
@@ -341,48 +355,64 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
           </div>
           <div className="space-y-2">
             {items.map((it, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 items-end rounded-md border p-2">
-                <div className="col-span-12 sm:col-span-4">
-                  <Label className="text-[10px] text-muted-foreground">Description</Label>
-                  <Input value={it.description} onChange={(e) => updateItem(idx, { description: e.target.value })} />
+              <div key={idx} className="rounded-md border p-2 space-y-2">
+                <div className="grid grid-cols-12 gap-2">
+                  <div className="col-span-12 sm:col-span-6">
+                    <Label className="text-[10px] text-muted-foreground">Item name</Label>
+                    <Input
+                      placeholder="e.g. Torsion spring"
+                      value={it.name}
+                      onChange={(e) => updateItem(idx, { name: e.target.value })}
+                    />
+                  </div>
+                  <div className="col-span-12 sm:col-span-6">
+                    <Label className="text-[10px] text-muted-foreground">Description</Label>
+                    <Input
+                      placeholder="Details shown under the item name"
+                      value={it.description}
+                      onChange={(e) => updateItem(idx, { description: e.target.value })}
+                    />
+                  </div>
                 </div>
-                <div className="col-span-4 sm:col-span-1">
-                  <Label className="text-[10px] text-muted-foreground">Qty</Label>
-                  <Input type="number" step="0.01" value={it.qty} onChange={(e) => updateItem(idx, { qty: Number(e.target.value) })} />
-                </div>
-                <div className="col-span-8 sm:col-span-2">
-                  <Label className="text-[10px] text-muted-foreground">Unit price</Label>
-                  <Input type="number" step="0.01" value={it.unit_price} onChange={(e) => updateItem(idx, { unit_price: Number(e.target.value) })} />
-                </div>
-                <div className="col-span-6 sm:col-span-2">
-                  <Label className="text-[10px] text-muted-foreground">Discount</Label>
-                  <Select value={it.discount_type} onValueChange={(v) => updateItem(idx, { discount_type: v as BillingItem["discount_type"] })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">None</SelectItem>
-                      <SelectItem value="fixed">$ Fixed</SelectItem>
-                      <SelectItem value="percent">% Percent</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="col-span-4 sm:col-span-1">
-                  <Label className="text-[10px] text-muted-foreground">Value</Label>
-                  <Input
-                    type="number" step="0.01" disabled={it.discount_type === "none"}
-                    value={it.discount_value}
-                    onChange={(e) => updateItem(idx, { discount_value: Number(e.target.value) })}
-                  />
-                </div>
-                <div className="col-span-2 sm:col-span-2 flex items-center justify-between gap-1">
-                  <span className="text-sm font-medium whitespace-nowrap">{money(itemNet(it))}</span>
-                  <Button type="button" variant="ghost" size="icon" className="h-7 w-7" title="Save to catalog"
-                    onClick={() => saveItemToCatalog(it)}>
-                    <BookmarkPlus className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button type="button" variant="ghost" size="icon" className="h-7 w-7"
-                    onClick={() => setItems((p) => p.filter((_, i) => i !== idx))}>
-                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                  </Button>
+                <div className="grid grid-cols-12 gap-2 items-end">
+                  <div className="col-span-4 sm:col-span-2">
+                    <Label className="text-[10px] text-muted-foreground">Qty</Label>
+                    <Input type="number" step="0.01" value={it.qty} onChange={(e) => updateItem(idx, { qty: Number(e.target.value) })} />
+                  </div>
+                  <div className="col-span-4 sm:col-span-2">
+                    <Label className="text-[10px] text-muted-foreground">Unit price</Label>
+                    <Input type="number" step="0.01" value={it.unit_price} onChange={(e) => updateItem(idx, { unit_price: Number(e.target.value) })} />
+                  </div>
+                  <div className="col-span-6 sm:col-span-3">
+                    <Label className="text-[10px] text-muted-foreground">Discount</Label>
+                    <Select value={it.discount_type} onValueChange={(v) => updateItem(idx, { discount_type: v as BillingItem["discount_type"] })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        <SelectItem value="fixed">$ Fixed</SelectItem>
+                        <SelectItem value="percent">% Percent</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="col-span-4 sm:col-span-2">
+                    <Label className="text-[10px] text-muted-foreground">Value</Label>
+                    <Input
+                      type="number" step="0.01" disabled={it.discount_type === "none"}
+                      value={it.discount_value}
+                      onChange={(e) => updateItem(idx, { discount_value: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-3 flex items-center justify-end gap-1">
+                    <span className="text-sm font-medium whitespace-nowrap hidden sm:inline">{money(itemNet(it))}</span>
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7" title="Save to catalog"
+                      onClick={() => saveItemToCatalog(it)}>
+                      <BookmarkPlus className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7"
+                      onClick={() => setItems((p) => p.filter((_, i) => i !== idx))}>
+                      <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                    </Button>
+                  </div>
                 </div>
               </div>
             ))}

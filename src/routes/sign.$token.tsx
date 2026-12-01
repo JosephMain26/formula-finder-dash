@@ -59,7 +59,7 @@ function SignPage() {
       if (!res.ok) { setReason(res.reason); setState("error"); return; }
       setDoc(res.doc as PublicDoc);
       setItems((res.items as any[]).map((i) => ({
-        id: i.id, description: i.description, qty: Number(i.qty), unit_price: Number(i.unit_price),
+        id: i.id, name: i.item_name || "", description: i.description, qty: Number(i.qty), unit_price: Number(i.unit_price),
         discount_type: i.discount_type, discount_value: Number(i.discount_value), sort_order: Number(i.sort_order),
       })));
       setState("ready");
@@ -126,7 +126,7 @@ function SignPage() {
             <table className="w-full">
               <thead>
                 <tr className="border-b text-xs text-muted-foreground">
-                  <th className="text-left py-1">Description</th>
+                  <th className="text-left py-1">Item</th>
                   <th className="text-right py-1">Qty</th>
                   <th className="text-right py-1">Unit</th>
                   <th className="text-right py-1">Amount</th>
@@ -135,7 +135,10 @@ function SignPage() {
               <tbody>
                 {items.map((i) => (
                   <tr key={i.id} className="border-b last:border-0">
-                    <td className="py-1">{i.description}</td>
+                    <td className="py-1">
+                      <div className="font-medium">{i.name || i.description || "—"}</div>
+                      {i.name && i.description && <div className="text-xs text-muted-foreground">{i.description}</div>}
+                    </td>
                     <td className="py-1 text-right">{i.qty}</td>
                     <td className="py-1 text-right">{money(i.unit_price)}</td>
                     <td className="py-1 text-right">{money(itemGross(i) - itemDiscount(i))}</td>

@@ -66,7 +66,7 @@ function BillingPage() {
 
   // Post-save "save new items to catalog?" prompt
   const [saveItemsPrompt, setSaveItemsPrompt] = useState<{
-    items: { description: string; unit_price: number; sku: string; selected: boolean }[];
+    items: { name: string; description: string; unit_price: number; sku: string; selected: boolean }[];
     shareAfterId: string | null;
   } | null>(null);
   const [savingCatalogItems, setSavingCatalogItems] = useState(false);
@@ -116,7 +116,12 @@ function BillingPage() {
         setSavingCatalogItems(true);
         try {
           for (const it of chosen) {
-            await createProduct({ name: it.description, unit_price: it.unit_price, sku: it.sku.trim() || null });
+            await createProduct({
+              name: it.name,
+              description: it.description || null,
+              unit_price: it.unit_price,
+              sku: it.sku.trim() || null,
+            });
           }
           toast.success(`Saved ${chosen.length} ${chosen.length === 1 ? "item" : "items"} to Products`);
           loadProducts().then(setProducts);
@@ -346,7 +351,7 @@ function BillingPage() {
                   }
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="font-medium truncate">{it.description}</div>
+                  <div className="font-medium truncate">{it.name || it.description}</div>
                   <div className="text-xs text-muted-foreground">{money(it.unit_price)}</div>
                 </div>
                 <Input

@@ -68,7 +68,7 @@ export function DocumentView({ doc, open, onOpenChange }: Props) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-xs text-muted-foreground">
-                <th className="text-left py-1">Description</th>
+                <th className="text-left py-1">Item</th>
                 <th className="text-right py-1">Qty</th>
                 <th className="text-right py-1">Unit</th>
                 <th className="text-right py-1">Discount</th>
@@ -78,7 +78,10 @@ export function DocumentView({ doc, open, onOpenChange }: Props) {
             <tbody>
               {items.map((i) => (
                 <tr key={i.id} className="border-b last:border-0">
-                  <td className="py-1">{i.description}</td>
+                  <td className="py-1">
+                    <div className="font-medium">{i.name || i.description || "—"}</div>
+                    {i.name && i.description && <div className="text-xs text-muted-foreground">{i.description}</div>}
+                  </td>
                   <td className="py-1 text-right">{i.qty}</td>
                   <td className="py-1 text-right">{money(i.unit_price)}</td>
                   <td className="py-1 text-right">{itemDiscount(i) ? `-${money(itemDiscount(i))}` : "—"}</td>

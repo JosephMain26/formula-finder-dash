@@ -47,6 +47,7 @@ const ParsedSchema = z.object({
   ),
   items: z.array(
     z.object({
+      name: z.string(),
       description: z.string(),
       qty: z.number(),
       unit_price: z.number(),
@@ -99,8 +100,9 @@ const JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["description", "qty", "unit_price", "matched_product_id"],
+        required: ["name", "description", "qty", "unit_price", "matched_product_id"],
         properties: {
+          name: { type: "string" },
           description: { type: "string" },
           qty: { type: "number" },
           unit_price: { type: "number" },
@@ -140,7 +142,8 @@ export const parseBillingPrompt = createServerFn({ method: "POST" })
       "2. If a requested item matches a saved product by name, synonym, or SKU, set matched_product_id to that exact product id; keep the user's requested unit_price if they specified one, otherwise use the saved product's unit_price.\n" +
       "3. If no saved product matches an item, set matched_product_id to null.\n" +
       "4. If the client matches a saved client by name/email/phone, set client_id to that exact client id and fill their details.\n" +
-      "5. Default qty to 1 and unit_price to 0 when unspecified. Extract any discounts (percent or fixed) and tax_rate if mentioned.";
+      "5. Default qty to 1 and unit_price to 0 when unspecified. Extract any discounts (percent or fixed) and tax_rate if mentioned.\n" +
+      "6. Every item needs a short 'name' (what the item is, a few words) and a 'description' (the details the user gave, e.g. model, location, color, notes). If the user gave no extra detail, leave description empty.";
 
     const userMessage = `Saved products:\n${catalogText}\n\nSaved clients:\n${clientsText}\n\nRequest:\n${data.prompt}`;
 

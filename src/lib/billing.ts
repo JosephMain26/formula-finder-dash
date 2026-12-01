@@ -12,6 +12,7 @@ export interface DiscountRule {
 
 export interface BillingItem {
   id?: string;
+  name: string;
   description: string;
   qty: number;
   unit_price: number;
@@ -75,7 +76,7 @@ export function makeId() {
 }
 
 export function emptyItem(sort_order = 0): BillingItem {
-  return { description: "", qty: 1, unit_price: 0, discount_type: "none", discount_value: 0, sort_order };
+  return { name: "", description: "", qty: 1, unit_price: 0, discount_type: "none", discount_value: 0, sort_order };
 }
 
 export function itemGross(i: BillingItem) {
@@ -192,6 +193,7 @@ function mapDoc(r: any): BillingDoc {
 function mapItem(r: any): BillingItem {
   return {
     id: r.id,
+    name: r.item_name || "",
     description: r.description || "",
     qty: num(r.qty),
     unit_price: num(r.unit_price),
@@ -334,6 +336,7 @@ export async function saveDocument(doc: BillingDoc, items: BillingItem[]): Promi
   for (const [idx, i] of items.entries()) {
     const row = {
       document_id: id,
+      item_name: i.name || null,
       description: i.description || "",
       qty: num(i.qty),
       unit_price: num(i.unit_price),

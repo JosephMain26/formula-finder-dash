@@ -303,6 +303,7 @@ export type Database = {
           discount_value: number
           document_id: string
           id: string
+          item_name: string | null
           qty: number
           sort_order: number
           unit_price: number
@@ -315,6 +316,7 @@ export type Database = {
           discount_value?: number
           document_id: string
           id?: string
+          item_name?: string | null
           qty?: number
           sort_order?: number
           unit_price?: number
@@ -327,6 +329,7 @@ export type Database = {
           discount_value?: number
           document_id?: string
           id?: string
+          item_name?: string | null
           qty?: number
           sort_order?: number
           unit_price?: number

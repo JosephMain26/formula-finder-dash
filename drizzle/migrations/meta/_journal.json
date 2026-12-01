@@ -50,6 +50,13 @@
       "when": 1796094293261,
       "tag": "0006_billing_products_sku_photos_subcategories",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796095181576,
+      "tag": "0007_add_item_name_to_billing_items",
+      "breakpoints": true
     }
   ]
 }

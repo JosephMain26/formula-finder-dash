@@ -32,7 +32,7 @@ export const getPublicDocument = createServerFn({ method: "POST" })
     }
     const { data: items } = await (supabaseAdmin as any)
       .from("billing_items")
-      .select("id, description, qty, unit_price, discount_type, discount_value, sort_order")
+      .select("id, item_name, description, qty, unit_price, discount_type, discount_value, sort_order")
       .eq("document_id", doc.id)
       .order("sort_order");
     return { ok: true as const, doc, items: (items as any[]) || [] };

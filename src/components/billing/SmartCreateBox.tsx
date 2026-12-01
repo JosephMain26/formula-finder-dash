@@ -22,7 +22,7 @@ export type SmartDraftResult = {
   discounts: DiscountRule[];
   items: BillingItem[];
   /** Line items that were NOT picked from saved products (offered to save after creation). */
-  unsavedItems: { description: string; unit_price: number }[];
+  unsavedItems: { name: string; description: string; unit_price: number }[];
 };
 
 type ClientRef = { id: string; name: string; email: string | null; phone: string | null; address: string | null };
@@ -51,12 +51,13 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
 
   function finalize(draft: ParsedBillingDraft, resolvedMatches: PendingMatch[]) {
     const byIdx = new Map(resolvedMatches.map((m) => [m.index, m]));
-    const unsavedItems: { description: string; unit_price: number }[] = [];
+    const unsavedItems: { name: string; description: string; unit_price: number }[] = [];
     const items: BillingItem[] = draft.items.map((it, idx) => {
       const m = byIdx.get(idx);
       if (m && m.choice === "saved") {
         return {
-          description: m.product.name,
+          name: m.product.name,
+          description: it.description || m.product.description || "",
           qty: it.qty || 1,
           unit_price: it.unit_price > 0 ? it.unit_price : Number(m.product.unit_price) || 0,
           discount_type: "none",
@@ -64,8 +65,9 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
           sort_order: idx,
         };
       }
-      unsavedItems.push({ description: it.description, unit_price: it.unit_price || 0 });
+      unsavedItems.push({ name: (it.name || it.description).trim(), description: it.description, unit_price: it.unit_price || 0 });
       return {
+        name: it.name,
         description: it.description,
         qty: it.qty || 1,
         unit_price: it.unit_price || 0,
@@ -115,11 +117,11 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
       draft.items.forEach((it, idx) => {
         const prod =
           (it.matched_product_id ? products.find((p) => p.id === it.matched_product_id) : null) ||
-          findMatchingProduct(it.description, products);
+          findMatchingProduct(it.name || it.description, products);
         if (prod) {
           found.push({
             index: idx,
-            requestedName: it.description,
+            requestedName: it.name || it.description,
             requestedPrice: it.unit_price,
             qty: it.qty || 1,
             product: prod,
