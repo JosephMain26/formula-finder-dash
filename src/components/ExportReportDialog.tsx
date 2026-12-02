@@ -10,6 +10,7 @@ import { FileDown, GripVertical, Save } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ALL_COLUMNS, type ColumnKey } from "@/components/ColumnToggle";
+import { jobCity, jobZip } from "@/lib/addressParts";
 import type { Tables } from "@/integrations/supabase/types";
 import { formatLocalDate } from "@/lib/utils";
 import {
@@ -64,6 +65,8 @@ function fmt(val: unknown, key: ColumnKey): string {
 
 function getCellValue(job: Job, key: ColumnKey): unknown {
   if (key === "company") return job.company_1 || job.company;
+  if (key === "city") return jobCity(job);
+  if (key === "zip") return jobZip(job);
   return (job as any)[key];
 }
 

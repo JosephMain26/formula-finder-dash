@@ -1,6 +1,7 @@
 import type { Tables } from "@/integrations/supabase/types";
 import { summarizeByMarketer, type MarketerBalanceSummary } from "@/lib/marketerBalance";
 import { filterChargesByRange, type PartsCharge } from "@/lib/partsCharges";
+import { jobCity, jobZip } from "@/lib/addressParts";
 import { formatLocalDate } from "@/lib/utils";
 
 type Job = Tables<"jobs">;
@@ -22,6 +23,8 @@ export const REPORT_COLUMNS = [
   { key: "po_number", label: "PO #" },
   { key: "job_type", label: "Job Type" },
   { key: "status", label: "Status" },
+  { key: "city", label: "City" },
+  { key: "zip", label: "ZIP" },
   { key: "price", label: "Price" },
   { key: "co_parts", label: "Co Parts" },
   { key: "office_parts", label: "Office Parts" },
@@ -116,6 +119,8 @@ export function money(n: number): string {
 
 export function getCellValue(job: Job, key: ReportColumnKey): unknown {
   if (key === "company") return (job.company_1 || job.company || "").trim();
+  if (key === "city") return jobCity(job);
+  if (key === "zip") return jobZip(job);
   return (job as any)[key];
 }
 

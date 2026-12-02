@@ -17,6 +17,8 @@ export const ALL_COLUMNS = [
   { key: "po_number", label: "PO #" },
   { key: "job_type", label: "Job Type" },
   { key: "status", label: "Status" },
+  { key: "city", label: "City" },
+  { key: "zip", label: "ZIP" },
   { key: "price", label: "Price" },
   { key: "co_parts", label: "Co Parts" },
   { key: "office_parts", label: "Office Parts" },
@@ -33,7 +35,11 @@ export const ALL_COLUMNS = [
 
 export type ColumnKey = (typeof ALL_COLUMNS)[number]["key"];
 
-const DEFAULT_VISIBLE = new Set<ColumnKey>(ALL_COLUMNS.map(c => c.key));
+// City / ZIP start hidden: they are read out of the typed address, so each
+// person turns them on where they want them.
+const DEFAULT_VISIBLE = new Set<ColumnKey>(
+  ALL_COLUMNS.map(c => c.key).filter(k => k !== "city" && k !== "zip")
+);
 
 export function useColumnVisibility() {
   const [visibleColumns, setVisibleColumns] = useState<Set<ColumnKey>>(DEFAULT_VISIBLE);

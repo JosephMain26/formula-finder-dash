@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { loadCustomFields, loadStatuses, type CustomField, type StatusDef } from "@/lib/jobSchema";
 import { SendMessageDialog } from "@/components/SendMessageDialog";
 import { formatLocalDate } from "@/lib/utils";
+import { jobCity, jobZip } from "@/lib/addressParts";
 
 type Job = Tables<"jobs">;
 
@@ -113,6 +114,8 @@ export function JobsTable({ jobs, onJobsChanged, visibleColumns, selectedIds, on
             {show("po_number") && <TableHead>PO #</TableHead>}
             {show("job_type") && <TableHead>Job Type</TableHead>}
             {show("status") && <TableHead>Status</TableHead>}
+            {show("city") && <TableHead>City</TableHead>}
+            {show("zip") && <TableHead>ZIP</TableHead>}
             {show("price") && <TableHead className="text-right">Price</TableHead>}
             {show("co_parts") && <TableHead className="text-right">Co Parts</TableHead>}
             {show("office_parts") && <TableHead className="text-right">Office Parts</TableHead>}
@@ -214,6 +217,8 @@ export function JobsTable({ jobs, onJobsChanged, visibleColumns, selectedIds, on
                     onSaved={onJobsChanged} />
                 </TableCell>
               )}
+              {show("city") && <TableCell className="text-sm whitespace-nowrap">{jobCity(job) || "—"}</TableCell>}
+              {show("zip") && <TableCell className="text-sm whitespace-nowrap">{jobZip(job) || "—"}</TableCell>}
               {show("price") && (
                 <TableCell className="text-right text-sm font-medium p-1">
                   <EditableCell jobId={job.id} field="price" type="number" value={job.price} align="right"

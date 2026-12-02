@@ -10,6 +10,7 @@ import autoTable from "jspdf-autotable";
 import * as htmlToImage from "html-to-image";
 import JSZip from "jszip";
 import { ALL_COLUMNS, type ColumnKey } from "@/components/ColumnToggle";
+import { jobCity, jobZip } from "@/lib/addressParts";
 import {
   loadDataBoardPrefs, saveExportTemplates, makeId, DEFAULT_EXPORT_SECTIONS,
   type ExportTemplate, type ExportSectionId, type DataBoardFilters,
@@ -81,12 +82,18 @@ function fmtCell(val: unknown, key: ColumnKey): string {
   return String(val);
 }
 
+function cellValue(job: Job, key: ColumnKey): unknown {
+  if (key === "city") return jobCity(job);
+  if (key === "zip") return jobZip(job);
+  return (job as any)[key];
+}
+
 function jobsToCsv(jobs: Job[], cols: ColumnKey[]): string {
   const headers = cols.map((k) => EXPORTABLE_COLUMNS.find((c) => c.key === k)?.label || k);
   const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
   const lines = [headers.map(escape).join(",")];
   for (const j of jobs) {
-    lines.push(cols.map((k) => escape(fmtCell((j as any)[k], k))).join(","));
+    lines.push(cols.map((k) => escape(fmtCell(cellValue(j, k), k))).join(","));
   }
   return lines.join("\n");
 }
