@@ -1966,7 +1966,36 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      product_cost_by_account: {
+        Row: {
+          account_id: string | null
+          account_name: string | null
+          high_cost: number | null
+          last_cost: number | null
+          last_purchase_date: string | null
+          low_cost: number | null
+          product_id: string | null
+          times_bought: number | null
+          vendor_name: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "expense_line_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "expense_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       can_view_all_jobs: { Args: { _user_id: string }; Returns: boolean }

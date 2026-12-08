@@ -13,6 +13,8 @@ import { Plus, Search, Package, FolderTree, Trash2, Upload, X } from "lucide-rea
 import { toast } from "sonner";
 import { compressImage } from "@/lib/compressImage";
 import { money } from "@/lib/billing";
+import { useAuth } from "@/lib/auth-context";
+import { formatLocalDate } from "@/lib/utils";
 import {
   categoryLabel, createProduct, createProductCategory, deleteProduct, deleteProductCategory,
   getProductPhotoUrl, loadProductCategories, loadProducts, updateProduct,
@@ -23,9 +25,24 @@ interface Props {
   onCatalogChanged?: () => void;
 }
 
+type ProductCost = {
+  product_id: string | null;
+  account_id: string | null;
+  account_name: string | null;
+  vendor_name: string | null;
+  last_cost: number | null;
+  low_cost: number | null;
+  high_cost: number | null;
+  times_bought: number | null;
+  last_purchase_date: string | null;
+};
+
 export function ProductsPanel({ onCatalogChanged }: Props) {
+  const { isAdmin, isManager } = useAuth();
+  const canViewCosts = isAdmin || isManager;
   const [cats, setCats] = useState<ProductCategory[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [costs, setCosts] = useState<ProductCost[]>([]);
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -45,9 +62,16 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
   async function refresh() {
     setLoading(true);
     try {
-      const [c, p] = await Promise.all([loadProductCategories(), loadProducts()]);
+      const costRequest = canViewCosts
+        ? (supabase as any)
+            .from("product_cost_by_account")
+            .select("product_id,account_id,account_name,vendor_name,last_cost,low_cost,high_cost,times_bought,last_purchase_date")
+        : Promise.resolve({ data: [], error: null });
+      const [c, p, costResult] = await Promise.all([loadProductCategories(), loadProducts(), costRequest]);
       setCats(c);
       setProducts(p);
+      setCosts(canViewCosts && !costResult.error ? (costResult.data as ProductCost[]) : []);
+      if (costResult.error) toast.error("Could not load purchase costs");
       onCatalogChanged?.();
       const withPhotos = p.filter((x) => x.photo_path);
       if (withPhotos.length) {
@@ -63,9 +87,16 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
     }
   }
 
-  useEffect(() => { refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useEffect(() => { refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [canViewCosts]);
 
   const topCats = useMemo(() => cats.filter((c) => !c.parent_id), [cats]);
+  const costsByProduct = useMemo(() => {
+    const map: Record<string, ProductCost[]> = {};
+    for (const row of costs) {
+      if (row.product_id) (map[row.product_id] ||= []).push(row);
+    }
+    return map;
+  }, [costs]);
   const subCatsByParent = useMemo(() => {
     const map: Record<string, ProductCategory[]> = {};
     for (const c of cats) {
@@ -393,6 +424,46 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
               <Label className="text-xs">Description</Label>
               <Textarea rows={3} value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} placeholder="Optional notes or specs…" />
             </div>
+
+            {canViewCosts && editing && (
+              <section className="space-y-2 rounded-md border p-3" aria-label="My cost by account">
+                <div>
+                  <Label className="text-xs">My cost (by account)</Label>
+                  <p className="text-[11px] text-muted-foreground">Internal purchase history only; the unit price above remains the client price.</p>
+                </div>
+                {(costsByProduct[editing.id] || []).length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No linked purchases yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {(costsByProduct[editing.id] || []).map((cost) => (
+                      <div key={cost.account_id || "no-account"} className="rounded-md bg-muted/40 p-2.5 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-medium">{cost.account_name || "No expense account"}</p>
+                            <p className="text-muted-foreground">Latest vendor: {cost.vendor_name || "—"}</p>
+                          </div>
+                          <p className="shrink-0 font-medium">Last {money(cost.last_cost)}</p>
+                        </div>
+                        <div className="mt-2 grid grid-cols-3 gap-2">
+                          <div>
+                            <p className="text-muted-foreground">Low–high</p>
+                            <p>{money(cost.low_cost)}–{money(cost.high_cost)}</p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Times bought</p>
+                            <p>{cost.times_bought ?? 0}</p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">Last purchase</p>
+                            <p>{formatLocalDate(cost.last_purchase_date)}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
           </div>
           <SheetFooter className="flex-row justify-between gap-2">
             {editing ? (
