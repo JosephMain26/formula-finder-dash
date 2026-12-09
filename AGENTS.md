@@ -9,3 +9,4 @@
 - Vendor, account-number and SKU matching rules live in the pure `src/lib/expenseMatch.ts` (tested); change matching there, not inline.
 - Queue every app email through `queueAppEmail` in `src/lib/emailQueue.server.ts`: the email service rejects sends without an idempotency key, a text body and the recipient's unsubscribe token.
 - `price_alerts` is cost data: admin/manager-only RLS, emailed only to the owner address, never written to `app_alerts` or client-facing output.
+- Install `xlsx` from the official versioned SheetJS archive and retain its integrity in `bun.lock`; patched releases are not published to the npm registry.

@@ -6,3 +6,7 @@
 - [x] Product page: cheapest account and best current price.
 - [x] Inbound invoice endpoint.
 - [ ] Waiting on user: add the INBOUND_INVOICE_SECRET secret, then publish.
+
+# Dependency security
+- [x] Apply available dependency scan fixes and verify resolved lockfile versions.
+- [x] Run affected tests and check the automatic build; registry dependencies scan clean and official xlsx archive is version 0.20.3.
