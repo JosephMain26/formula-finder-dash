@@ -196,7 +196,7 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
     setForm({
       name: p.name,
       sku: p.sku || "",
-      unit_price: String(p.unit_price ?? 0),
+      unit_price: Number(p.unit_price ?? 0) === 0 ? "" : String(p.unit_price),
       unit: p.unit || "",
       description: p.description || "",
       category_id: p.category_id || "__none__",
@@ -287,6 +287,15 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
     (best, c) => (c.low_cost != null && (!best || Number(c.low_cost) < Number(best.low_cost)) ? c : best), null);
   const bestCurrentCost = editingCosts.reduce<ProductCost | null>(
     (best, c) => (c.last_cost != null && (!best || Number(c.last_cost) < Number(best.last_cost)) ? c : best), null);
+  const latestEditingCost = canViewCosts
+    ? editingCosts.reduce<ProductCost | null>(
+      (latest, cost) =>
+        cost.last_cost != null && (!latest || (cost.last_purchase_date || "") > (latest.last_purchase_date || ""))
+          ? cost
+          : latest,
+      null,
+    )
+    : null;
 
   return (
     <Card>
@@ -419,8 +428,13 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <Label className="text-xs">Unit price ($)</Label>
-                <Input type="number" step="0.01" min="0" value={form.unit_price} onChange={(e) => setForm((p) => ({ ...p, unit_price: e.target.value }))} />
+                <Label className="text-xs">Client price ($)</Label>
+                <Input type="number" step="0.01" min="0" placeholder="Not set" value={form.unit_price} onChange={(e) => setForm((p) => ({ ...p, unit_price: e.target.value }))} />
+                {canViewCosts && latestEditingCost?.last_cost != null && (
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Your cost: {money(latestEditingCost.last_cost)} (latest, {costAccountLabel(latestEditingCost)})
+                  </p>
+                )}
               </div>
               <div>
                 <Label className="text-xs">Category</Label>
