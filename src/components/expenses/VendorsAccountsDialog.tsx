@@ -6,7 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Trash2, X } from "lucide-react";
+import { GitMerge, Plus, Trash2, X } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { mergeVendor } from "@/lib/expenses";
+import { parseAliases } from "@/lib/expenseMatch";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -29,6 +32,7 @@ export function VendorsAccountsDialog({
   const [accounts, setAccounts] = useState<Row[]>([]);
   const [editing, setEditing] = useState<{ table: "vendors" | "expense_accounts"; row: Row } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [mergeInto, setMergeInto] = useState("");
 
   useEffect(() => { if (open) setTab(initialTab); }, [open, initialTab]);
 
@@ -55,6 +59,7 @@ export function VendorsAccountsDialog({
         patch.tax_id = row.tax_id || null;
         patch.phone = row.phone || null;
         patch.email = row.email || null;
+        patch.aliases = parseAliases(String(row.aliasesText ?? (row.aliases ?? []).join(", ")));
       } else {
         patch.number = row.number || null;
       }
@@ -81,6 +86,25 @@ export function VendorsAccountsDialog({
     const { error } = await (supabase.from(table) as any).delete().eq("id", id);
     if (error) return toast.error(error.message);
     await refresh();
+  }
+
+  async function merge() {
+    if (!editing?.row?.id || !mergeInto) return;
+    const target = vendors.find((v) => v.id === mergeInto);
+    if (!target) return;
+    if (!confirm(`Move every expense from "${editing.row.name}" to "${target.name}" and delete "${editing.row.name}"?`)) return;
+    setSaving(true);
+    try {
+      await mergeVendor(editing.row as any, target as any);
+      toast.success(`Merged into ${target.name}`);
+      setEditing(null);
+      setMergeInto("");
+      await refresh();
+    } catch (e: any) {
+      toast.error(e?.message || "Merge failed");
+    } finally {
+      setSaving(false);
+    }
   }
 
   const form = editing?.row;
@@ -113,12 +137,37 @@ export function VendorsAccountsDialog({
               <div className="space-y-1.5"><Label>Number</Label>
                 <Input value={form?.number ?? ""} onChange={(e) => setEditing({ ...editing, row: { ...form, number: e.target.value } })} /></div>
             )}
+            {isVendor && (
+              <div className="space-y-1.5"><Label>Aliases</Label>
+                <Input
+                  placeholder="Other spellings, comma separated"
+                  value={form?.aliasesText ?? (form?.aliases ?? []).join(", ")}
+                  onChange={(e) => setEditing({ ...editing, row: { ...form, aliasesText: e.target.value } })}
+                />
+                <p className="text-[11px] text-muted-foreground">Invoices printed with any of these names are filed under this vendor.</p>
+              </div>
+            )}
             <div className="space-y-1.5"><Label>Notes</Label>
               <Textarea rows={2} value={form?.notes ?? ""} onChange={(e) => setEditing({ ...editing, row: { ...form, notes: e.target.value } })} /></div>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
               <Button onClick={save} disabled={saving}>Save</Button>
             </div>
+            {isVendor && form?.id && vendors.length > 1 && (
+              <div className="space-y-1.5 border-t pt-3">
+                <Label>Merge into…</Label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Select value={mergeInto} onValueChange={setMergeInto}>
+                    <SelectTrigger className="sm:flex-1" aria-label="Merge into vendor"><SelectValue placeholder="Choose the vendor to keep" /></SelectTrigger>
+                    <SelectContent>
+                      {vendors.filter((v) => v.id !== form.id).map((v) => <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <Button variant="outline" onClick={merge} disabled={saving || !mergeInto}><GitMerge className="h-4 w-4 mr-1" /> Merge</Button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">Moves this vendor's expenses to the other one, keeps this name as an alias there, and deletes this vendor.</p>
+              </div>
+            )}
           </div>
         ) : (
           <Tabs value={tab} onValueChange={setTab}>
@@ -133,14 +182,14 @@ export function VendorsAccountsDialog({
               </div>
               <div className="overflow-x-auto">
                 <Table className="min-w-[520px]">
-                  <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Tax ID</TableHead><TableHead>Phone</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Aliases</TableHead><TableHead>Phone</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
                   <TableBody>
                     {vendors.length === 0 ? (
                       <TableRow><TableCell colSpan={4} className="text-center py-6 text-muted-foreground text-sm">No vendors yet — they are auto-created when AI reads an invoice.</TableCell></TableRow>
                     ) : vendors.map((v) => (
-                      <TableRow key={v.id} className="cursor-pointer" onClick={() => setEditing({ table: "vendors", row: v })}>
+                      <TableRow key={v.id} className="cursor-pointer" onClick={() => { setMergeInto(""); setEditing({ table: "vendors", row: v }); }}>
                         <TableCell className="font-medium">{v.name}</TableCell>
-                        <TableCell>{v.tax_id || "—"}</TableCell>
+                        <TableCell className="text-muted-foreground max-w-[220px] truncate">{(v.aliases ?? []).join(", ") || "—"}</TableCell>
                         <TableCell>{v.phone || "—"}</TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           <Button size="icon" variant="ghost" onClick={() => remove("vendors", v.id)}><Trash2 className="h-4 w-4" /></Button>

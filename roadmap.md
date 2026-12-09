@@ -1,7 +1,8 @@
-# Products page redesign
-- [x] Purchase cost by account (admins/managers only).
-- [x] Products page list with last purchased; categories on their own page.
-- [x] Product sliding card: photo add/replace/delete, costs, recent invoices.
-- [x] Invoice popup (scan + details) from the product card.
-- [x] Product photos on estimates/invoices, client link and print.
-- [x] Browser check (admin). Technician view not browser-checked: test account was declined.
+# Supplier invoices: matching, price alerts, inbound email
+- [x] Vendor aliases, smarter vendor matching, alias editing and "Merge into…".
+- [x] Account matching by printed account number; accounts shown with their number.
+- [x] Auto-link invoice lines to products by SKU.
+- [x] Price alerts: table, check after each read, list on Expenses, email to admins.
+- [x] Product page: cheapest account and best current price.
+- [x] Inbound invoice endpoint.
+- [ ] Waiting on user: add the INBOUND_INVOICE_SECRET secret, then publish.

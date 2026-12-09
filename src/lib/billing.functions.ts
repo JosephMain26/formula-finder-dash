@@ -137,20 +137,10 @@ export const signDocument = createServerFn({ method: "POST" })
           <p style="margin:0;color:#6b7280;font-size:13px">Open Estimates &amp; Invoices in your dashboard to view the signature or convert it to an invoice.</p>
         </div>`;
         for (const to of emails) {
-          await supabaseAdmin.rpc("enqueue_email" as any, {
-            queue_name: "transactional_emails",
-            payload: {
-              to,
-              from: FROM_ADDRESS,
-              sender_domain: SENDER_DOMAIN,
-              subject: `Estimate ${label} approved by ${data.fullName}`,
-              html,
-              label: "estimate_approved",
-              purpose: "transactional",
-              queued_at: new Date().toISOString(),
-              message_id: `estimate-approved-${doc.id}-${to}`,
-            },
-          } as any);
+          await (await import("@/lib/emailQueue.server")).queueAppEmail(supabaseAdmin, {
+            to, subject: `Estimate ${label} approved by ${data.fullName}`, html, label: "estimate_approved", fromName: "Estimates",
+            idempotencyKey: `estimate-approved-${doc.id}-${to}`,
+          });
         }
       }
     } catch (notifyErr) {

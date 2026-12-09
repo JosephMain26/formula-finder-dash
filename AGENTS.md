@@ -5,3 +5,7 @@
 - Keep tax IDs and W9 mailing details in admin/manager-only `w9_details`, never in broadly readable contact records; all three contact forms share W9 review and empty-field merging.
 - Product purchase costs and supplier invoices come from `product_cost_by_account` / `expense_line_items` and are queried only when `isAdmin || isManager`; never add them to billing documents or `getPublicDocument`, so clients and technicians cannot see them.
 - Line-item product photos are stored as `billing_items.photo_path` in the private `product-photos` bucket; staff views sign them with `ProductPhotoThumb`, the public sign page only gets short-lived URLs from `getPublicDocument`.
+- Supplier-invoice reading lives in `src/lib/expenseParse.server.ts` (`processExpense` = AI read + price-alert check + admin email) and is shared by `parseExpense` and `/api/public/inbound-invoice`; keep it session-free so the service-role path keeps working.
+- Vendor, account-number and SKU matching rules live in the pure `src/lib/expenseMatch.ts` (tested); change matching there, not inline.
+- Queue every app email through `queueAppEmail` in `src/lib/emailQueue.server.ts`: the email service rejects sends without an idempotency key, a text body and the recipient's unsubscribe token.
+- `price_alerts` is cost data: admin/manager-only RLS, emailed to admins only, never written to `app_alerts` or client-facing output.

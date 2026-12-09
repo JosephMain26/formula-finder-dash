@@ -6,13 +6,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Upload, Loader2, Receipt, Settings2 } from "lucide-react";
+import { ArrowLeft, Bell, Upload, Loader2, Receipt, Settings2 } from "lucide-react";
 import { MobileNav } from "@/components/MobileNav";
 import { toast } from "sonner";
 import { ExpenseDialog } from "@/components/expenses/ExpenseDialog";
 import { VendorsAccountsDialog } from "@/components/expenses/VendorsAccountsDialog";
 import { parseExpense } from "@/lib/expenseAi.functions";
-import { createExpenseWithFiles, loadExpenses, money, type Expense } from "@/lib/expenses";
+import { accountLabel, createExpenseWithFiles, loadExpenses, loadPriceAlerts, money, type Expense, type PriceAlert } from "@/lib/expenses";
+import { PriceAlertsDialog } from "@/components/expenses/PriceAlertsDialog";
 
 export const Route = createFileRoute("/expenses")({
   head: () => ({
@@ -42,7 +43,18 @@ function ExpensesPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
+  const [alerts, setAlerts] = useState<PriceAlert[]>([]);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const unseen = alerts.filter((a) => !a.seen).length;
+
+  async function refreshAlerts() {
+    try {
+      setAlerts(await loadPriceAlerts());
+    } catch {
+      setAlerts([]);
+    }
+  }
 
 
   async function refresh() {
@@ -56,14 +68,14 @@ function ExpensesPage() {
     }
   }
 
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { refresh(); refreshAlerts(); }, []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
       if (!q) return true;
-      return [r.subject, r.invoice_number, r.customer_po, r.vendors?.name, r.expense_accounts?.name]
+      return [r.subject, r.invoice_number, r.customer_po, r.vendors?.name, accountLabel(r.expense_accounts)]
         .some((v) => (v || "").toLowerCase().includes(q));
     });
   }, [rows, search, statusFilter]);
@@ -78,7 +90,11 @@ function ExpensesPage() {
       const id = await createExpenseWithFiles(Array.from(files));
       toast.success("Uploaded — reading with AI…");
       try {
-        await parseExpense({ data: { expenseId: id } });
+        const res = await parseExpense({ data: { expenseId: id } });
+        if (res.alertsCount > 0) {
+          toast.warning(`${res.alertsCount} price change${res.alertsCount === 1 ? "" : "s"} on this invoice`);
+          refreshAlerts();
+        }
       } catch (e: any) {
         toast.error(e?.message || "AI could not read it — fill the fields manually");
       }
@@ -120,6 +136,12 @@ function ExpensesPage() {
                 className="hidden"
                 onChange={(e) => handleFiles(e.target.files)}
               />
+              <Button size="sm" variant="outline" className="relative" onClick={() => setAlertsOpen(true)} aria-label={`Price alerts, ${unseen} new`}>
+                <Bell className="h-4 w-4 mr-1" /> Price alerts
+                {unseen > 0 && (
+                  <Badge variant="destructive" className="ml-1.5 h-5 min-w-5 justify-center px-1.5 text-[11px]">{unseen}</Badge>
+                )}
+              </Button>
               <Button size="sm" variant="outline" onClick={() => setManageOpen(true)}>
                 <Settings2 className="h-4 w-4 mr-1" /> Vendors &amp; categories
               </Button>
@@ -169,7 +191,7 @@ function ExpensesPage() {
                         <TableCell className="text-sm">{r.invoice_date || (r.created_at || "").slice(0, 10) || "—"}</TableCell>
                         <TableCell className="text-sm font-medium">{r.vendors?.name || "—"}</TableCell>
                         <TableCell className="text-sm">{r.subject || "—"}</TableCell>
-                        <TableCell className="text-sm">{r.expense_accounts?.name || "—"}</TableCell>
+                        <TableCell className="text-sm">{accountLabel(r.expense_accounts) || "—"}</TableCell>
                         <TableCell>
                           <Badge className={`${STATUS_TONE[r.status] || STATUS_TONE.draft} capitalize`}>{r.status}</Badge>
                         </TableCell>
@@ -189,6 +211,14 @@ function ExpensesPage() {
         open={!!openId}
         onOpenChange={(v) => !v && setOpenId(null)}
         onChanged={refresh}
+      />
+
+      <PriceAlertsDialog
+        open={alertsOpen}
+        onOpenChange={setAlertsOpen}
+        alerts={alerts}
+        onChanged={refreshAlerts}
+        onOpenExpense={(id) => { setAlertsOpen(false); setOpenId(id); }}
       />
 
       <VendorsAccountsDialog open={manageOpen} onOpenChange={setManageOpen} onChanged={refresh} />

@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ChevronRight, ImageOff, Plus, Search, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
+import { accountLabel } from "@/lib/expenseMatch";
 import { compressImage } from "@/lib/compressImage";
 import { money } from "@/lib/billing";
 import { useAuth } from "@/lib/auth-context";
@@ -43,6 +44,7 @@ type ProductInvoice = {
   invoice_date: string | null;
   invoice_number: string | null;
   vendor_name: string | null;
+  account_id: string | null;
   account_name: string | null;
   quantity: number | null;
   unit_price: number | null;
@@ -57,6 +59,8 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
   const [cats, setCats] = useState<ProductCategory[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [costs, setCosts] = useState<ProductCost[]>([]);
+  const [accountNumbers, setAccountNumbers] = useState<Record<string, string>>({});
+  const [cheapestPurchase, setCheapestPurchase] = useState<ProductInvoice | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
@@ -79,6 +83,10 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
       .select("product_id,account_id,account_name,vendor_name,last_cost,low_cost,high_cost,times_bought,last_purchase_date");
     if (error) { toast.error("Could not load purchase costs"); setCosts([]); return; }
     setCosts((data as ProductCost[]) || []);
+    const { data: accs } = await (supabase as any).from("expense_accounts").select("id, number");
+    const numbers: Record<string, string> = {};
+    for (const a of (accs as any[]) || []) if (a.number) numbers[a.id] = a.number;
+    setAccountNumbers(numbers);
   }
 
   async function refresh() {
@@ -96,12 +104,13 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
   useEffect(() => { refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [canViewCosts]);
 
   async function loadInvoices(productId: string) {
+    setCheapestPurchase(null);
     if (!canViewCosts) { setInvoices([]); return; }
     setInvoicesLoading(true);
     try {
       const { data, error } = await (supabase as any)
         .from("expense_line_items")
-        .select("id,quantity,unit_price,expenses!inner(id,invoice_date,invoice_number,created_at,vendors(name),expense_accounts(name))")
+        .select("id,quantity,unit_price,expenses!inner(id,invoice_date,invoice_number,created_at,vendors(name),expense_accounts(id,name,number))")
         .eq("product_id", productId)
         .limit(200);
       if (error) throw error;
@@ -111,11 +120,19 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
         invoice_date: r.expenses.invoice_date ?? null,
         invoice_number: r.expenses.invoice_number ?? null,
         vendor_name: r.expenses.vendors?.name ?? null,
-        account_name: r.expenses.expense_accounts?.name ?? null,
+        account_id: r.expenses.expense_accounts?.id ?? null,
+        account_name: accountLabel(r.expenses.expense_accounts) || null,
         quantity: r.quantity ?? null,
         unit_price: r.unit_price ?? null,
       }));
       rows.sort((a, b) => (b.invoice_date || "").localeCompare(a.invoice_date || ""));
+      // Lowest price ever paid (most recent purchase wins a tie; rows are newest first).
+      let cheapest: ProductInvoice | null = null;
+      for (const r of rows) {
+        if (r.unit_price == null) continue;
+        if (!cheapest || Number(r.unit_price) < Number(cheapest.unit_price)) cheapest = r;
+      }
+      setCheapestPurchase(cheapest);
       setInvoices(rows.slice(0, 10));
     } catch {
       toast.error("Could not load recent invoices");
@@ -263,6 +280,13 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
   }
 
   const editingCosts = editing ? costsByProduct[editing.id] || [] : [];
+  const costAccountLabel = (cost: ProductCost) =>
+    accountLabel({ name: cost.account_name, number: cost.account_id ? accountNumbers[cost.account_id] : null }) || "No expense account";
+  // Lowest price ever paid, and the lowest current (last) price, across accounts.
+  const cheapestCost = editingCosts.reduce<ProductCost | null>(
+    (best, c) => (c.low_cost != null && (!best || Number(c.low_cost) < Number(best.low_cost)) ? c : best), null);
+  const bestCurrentCost = editingCosts.reduce<ProductCost | null>(
+    (best, c) => (c.last_cost != null && (!best || Number(c.last_cost) < Number(best.last_cost)) ? c : best), null);
 
   return (
     <Card>
@@ -415,6 +439,14 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
                   <Label className="text-xs">My cost (by account)</Label>
                   <p className="text-[11px] text-muted-foreground">Internal purchase history only; the unit price above remains the client price.</p>
                 </div>
+                {cheapestCost && (
+                  <p className="rounded-md bg-green-500/10 px-2.5 py-1.5 text-xs font-medium">
+                    Cheapest: {money(cheapestCost.low_cost)} via {costAccountLabel(cheapestCost)}
+                    {cheapestPurchase?.invoice_date && Number(cheapestPurchase.unit_price) === Number(cheapestCost.low_cost)
+                      ? ` on ${formatLocalDate(cheapestPurchase.invoice_date)}`
+                      : ""}
+                  </p>
+                )}
                 {editingCosts.length === 0 ? (
                   <p className="text-xs text-muted-foreground">No linked purchases yet.</p>
                 ) : (
@@ -423,7 +455,11 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
                       <div key={cost.account_id || "no-account"} className="rounded-md bg-muted/40 p-2.5 text-xs">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="font-medium">{cost.account_name || "No expense account"}</p>
+                            <div className="font-medium">
+                              {costAccountLabel(cost)}
+                              {cost === cheapestCost && <Badge className="ml-1.5 bg-green-500 text-white hover:bg-green-500">Cheapest</Badge>}
+                              {cost === bestCurrentCost && cost !== cheapestCost && <Badge variant="outline" className="ml-1.5">Best current price</Badge>}
+                            </div>
                             <p className="text-muted-foreground">Latest vendor: {cost.vendor_name || "—"}</p>
                           </div>
                           <p className="shrink-0 font-medium">Last {money(cost.last_cost)}</p>

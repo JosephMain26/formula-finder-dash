@@ -753,6 +753,8 @@ export type Database = {
           invoice_number: string | null
           job_id: string | null
           notes: string | null
+          source: string | null
+          source_message_id: string | null
           status: Database["public"]["Enums"]["expense_status"]
           subject: string | null
           subtotal: number | null
@@ -775,6 +777,8 @@ export type Database = {
           invoice_number?: string | null
           job_id?: string | null
           notes?: string | null
+          source?: string | null
+          source_message_id?: string | null
           status?: Database["public"]["Enums"]["expense_status"]
           subject?: string | null
           subtotal?: number | null
@@ -796,6 +800,8 @@ export type Database = {
           invoice_number?: string | null
           job_id?: string | null
           notes?: string | null
+          source?: string | null
+          source_message_id?: string | null
           status?: Database["public"]["Enums"]["expense_status"]
           subject?: string | null
           subtotal?: number | null
@@ -1575,6 +1581,121 @@ export type Database = {
         }
         Relationships: []
       }
+      price_alerts: {
+        Row: {
+          account_id: string | null
+          cheapest_account_id: string | null
+          cheapest_unit_price: number | null
+          created_at: string
+          expense_id: string
+          id: string
+          line_item_id: string | null
+          new_unit_price: number
+          pct_change: number | null
+          previous_account_id: string | null
+          previous_expense_id: string | null
+          previous_invoice_date: string | null
+          previous_unit_price: number
+          product_id: string
+          seen: boolean
+          vendor_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_id?: string | null
+          cheapest_account_id?: string | null
+          cheapest_unit_price?: number | null
+          created_at?: string
+          expense_id: string
+          id?: string
+          line_item_id?: string | null
+          new_unit_price: number
+          pct_change?: number | null
+          previous_account_id?: string | null
+          previous_expense_id?: string | null
+          previous_invoice_date?: string | null
+          previous_unit_price: number
+          product_id: string
+          seen?: boolean
+          vendor_id?: string | null
+        }
+        Update: {
+          account_id?: string | null
+          cheapest_account_id?: string | null
+          cheapest_unit_price?: number | null
+          created_at?: string
+          expense_id?: string
+          id?: string
+          line_item_id?: string | null
+          new_unit_price?: number
+          pct_change?: number | null
+          previous_account_id?: string | null
+          previous_expense_id?: string | null
+          previous_invoice_date?: string | null
+          previous_unit_price?: number
+          product_id?: string
+          seen?: boolean
+          vendor_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "price_alerts_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "expense_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_alerts_cheapest_account_id_fkey"
+            columns: ["cheapest_account_id"]
+            isOneToOne: false
+            referencedRelation: "expense_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_alerts_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_alerts_line_item_id_fkey"
+            columns: ["line_item_id"]
+            isOneToOne: false
+            referencedRelation: "expense_line_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_alerts_previous_account_id_fkey"
+            columns: ["previous_account_id"]
+            isOneToOne: false
+            referencedRelation: "expense_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_alerts_previous_expense_id_fkey"
+            columns: ["previous_expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_alerts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_alerts_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_categories: {
         Row: {
           business: string
@@ -1895,6 +2016,7 @@ export type Database = {
       }
       vendors: {
         Row: {
+          aliases: string[]
           created_at: string
           created_by: string | null
           email: string | null
@@ -1907,6 +2029,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          aliases?: string[]
           created_at?: string
           created_by?: string | null
           email?: string | null
@@ -1918,6 +2041,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          aliases?: string[]
           created_at?: string
           created_by?: string | null
           email?: string | null

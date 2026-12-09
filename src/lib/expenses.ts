@@ -1,4 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
+import { accountLabel } from "./expenseMatch";
+
+export { accountLabel };
 
 /**
  * Expense system (ported from Expertus Billing).
@@ -17,6 +20,7 @@ export interface Vendor {
   phone?: string | null;
   email?: string | null;
   notes?: string | null;
+  aliases?: string[] | null;
 }
 
 export interface ExpenseAccount {
@@ -30,6 +34,7 @@ export interface ExpenseLineItem {
   expense_id?: string;
   description: string | null;
   product_number: string | null;
+  product_id?: string | null;
   quantity: number | null;
   unit_price: number | null;
   line_total: number | null;
@@ -62,7 +67,7 @@ export interface Expense {
   status: ExpenseStatus;
   created_at?: string;
   vendors?: { name: string } | null;
-  expense_accounts?: { name: string } | null;
+  expense_accounts?: { name: string; number?: string | null } | null;
 }
 
 const db = supabase as any;
@@ -71,7 +76,7 @@ export const money = (n: number | null | undefined) =>
   `$${(Number(n ?? 0) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export async function loadVendors(): Promise<Vendor[]> {
-  const { data, error } = await db.from("vendors").select("id, name, tax_id, phone, email, notes").order("name");
+  const { data, error } = await db.from("vendors").select("id, name, tax_id, phone, email, notes, aliases").order("name");
   if (error) throw error;
   return (data as Vendor[]) || [];
 }
@@ -97,7 +102,7 @@ export async function createVendor(name: string): Promise<Vendor> {
 export async function loadExpenses(): Promise<Expense[]> {
   const { data, error } = await db
     .from("expenses")
-    .select("*, vendors(name), expense_accounts(name)")
+    .select("*, vendors(name), expense_accounts(name, number)")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return (data as Expense[]) || [];
@@ -109,7 +114,7 @@ export async function loadExpense(id: string): Promise<{
   pages: ExpenseAttachment[];
 }> {
   const [{ data: expense, error }, { data: items }, { data: pages }] = await Promise.all([
-    db.from("expenses").select("*, vendors(name), expense_accounts(name)").eq("id", id).single(),
+    db.from("expenses").select("*, vendors(name), expense_accounts(name, number)").eq("id", id).single(),
     db.from("expense_line_items").select("*").eq("expense_id", id).order("position"),
     db.from("expense_attachments").select("*").eq("expense_id", id).order("position"),
   ]);
@@ -165,6 +170,7 @@ export async function saveLineItems(expenseId: string, items: ExpenseLineItem[])
       expense_id: expenseId,
       description: i.description || null,
       product_number: i.product_number || null,
+      product_id: i.product_id ?? null,
       quantity: i.quantity ?? null,
       unit_price: i.unit_price ?? null,
       line_total: i.line_total ?? null,
@@ -186,4 +192,63 @@ export async function deleteExpense(id: string, pages: ExpenseAttachment[]): Pro
 export async function signedPageUrl(path: string): Promise<string | null> {
   const { data } = await supabase.storage.from(EXPENSE_BUCKET).createSignedUrl(path, 3600);
   return data?.signedUrl ?? null;
+}
+
+/** Moves a vendor's expenses to another vendor, keeps its names as aliases there, then deletes it. */
+export async function mergeVendor(from: Vendor, into: Vendor): Promise<void> {
+  if (from.id === into.id) throw new Error("Pick a different vendor");
+  const { error: moveErr } = await db.from("expenses").update({ vendor_id: into.id }).eq("vendor_id", from.id);
+  if (moveErr) throw moveErr;
+  await db.from("price_alerts").update({ vendor_id: into.id }).eq("vendor_id", from.id);
+  const seen = new Set<string>([into.name.trim().toLowerCase()]);
+  const aliases: string[] = [];
+  for (const a of [...(into.aliases ?? []), from.name, ...(from.aliases ?? [])]) {
+    const t = String(a || "").trim();
+    if (t && !seen.has(t.toLowerCase())) { seen.add(t.toLowerCase()); aliases.push(t); }
+  }
+  const { error: aliasErr } = await db.from("vendors").update({ aliases }).eq("id", into.id);
+  if (aliasErr) throw aliasErr;
+  const { error: delErr } = await db.from("vendors").delete().eq("id", from.id);
+  if (delErr) throw delErr;
+}
+
+type AccountRef = { name: string; number?: string | null } | null;
+
+/** A price change found on a supplier invoice. Internal cost data: admins and managers only. */
+export interface PriceAlert {
+  id: string;
+  expense_id: string;
+  previous_expense_id: string | null;
+  previous_unit_price: number;
+  new_unit_price: number;
+  pct_change: number | null;
+  previous_invoice_date: string | null;
+  cheapest_unit_price: number | null;
+  seen: boolean;
+  created_at: string;
+  products?: { name: string } | null;
+  vendors?: { name: string } | null;
+  account?: AccountRef;
+  previous_account?: AccountRef;
+  cheapest_account?: AccountRef;
+  expense?: { invoice_number: string | null; invoice_date: string | null } | null;
+  previous_expense?: { invoice_number: string | null } | null;
+}
+
+export async function loadPriceAlerts(): Promise<PriceAlert[]> {
+  const { data, error } = await db
+    .from("price_alerts")
+    .select(
+      "id, expense_id, previous_expense_id, previous_unit_price, new_unit_price, pct_change, previous_invoice_date, cheapest_unit_price, seen, created_at, products(name), vendors(name), account:expense_accounts!price_alerts_account_id_fkey(name, number), previous_account:expense_accounts!price_alerts_previous_account_id_fkey(name, number), cheapest_account:expense_accounts!price_alerts_cheapest_account_id_fkey(name, number), expense:expenses!price_alerts_expense_id_fkey(invoice_number, invoice_date), previous_expense:expenses!price_alerts_previous_expense_id_fkey(invoice_number)",
+    )
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return (data as PriceAlert[]) || [];
+}
+
+export async function markPriceAlertsSeen(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const { error } = await db.from("price_alerts").update({ seen: true }).in("id", ids);
+  if (error) throw error;
 }

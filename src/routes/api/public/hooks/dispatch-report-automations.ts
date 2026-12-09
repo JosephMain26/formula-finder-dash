@@ -141,19 +141,9 @@ async function resolveTechEmails(admin: any): Promise<Map<string, string>> {
 }
 
 async function sendEmail(admin: any, to: string, subject: string, html: string, autoId: string) {
-  await admin.rpc("enqueue_email", {
-    queue_name: "transactional_emails",
-    payload: {
-      to,
-      from: FROM_ADDRESS,
-      sender_domain: SENDER_DOMAIN,
-      subject,
-      html,
-      label: "scheduled_report",
-      purpose: "transactional",
-      queued_at: new Date().toISOString(),
-      message_id: `report-${autoId}-${to}-${Date.now()}`,
-    },
+  await (await import("@/lib/emailQueue.server")).queueAppEmail(admin, {
+    to, subject, html, label: "scheduled_report", fromName: "Reports",
+    idempotencyKey: `report-${autoId}-${to}-${Date.now()}`,
   });
 }
 

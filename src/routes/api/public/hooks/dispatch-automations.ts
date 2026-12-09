@@ -13,19 +13,9 @@ const SENDER_DOMAIN = "notify.gedatajob.com";
 const FROM_ADDRESS = `Automations <reports@${SENDER_DOMAIN}>`;
 
 async function queueEmail(admin: any, to: string, subject: string, html: string) {
-  await admin.rpc("enqueue_email", {
-    queue_name: "transactional_emails",
-    payload: {
-      to,
-      from: FROM_ADDRESS,
-      sender_domain: SENDER_DOMAIN,
-      subject,
-      html,
-      label: "automation",
-      purpose: "transactional",
-      queued_at: new Date().toISOString(),
-      message_id: `automation-${to}-${Date.now()}`,
-    },
+  await (await import("@/lib/emailQueue.server")).queueAppEmail(admin, {
+    to, subject, html, label: "automation", fromName: "Automations",
+    idempotencyKey: `automation-${to}-${Date.now()}`,
   });
 }
 

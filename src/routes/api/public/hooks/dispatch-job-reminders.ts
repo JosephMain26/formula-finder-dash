@@ -69,19 +69,9 @@ export const Route = createFileRoute("/api/public/hooks/dispatch-job-reminders")
                     await admin.from("notification_log").insert({ job_id: (job as any).id, channel: ch, status: "skipped", error: "no recipient" });
                     continue;
                   }
-                  await admin.rpc("enqueue_email", {
-                    queue_name: "transactional_emails",
-                    payload: {
-                      to: recipient,
-                      from: FROM_ADDRESS,
-                      sender_domain: SENDER_DOMAIN,
-                      subject,
-                      html,
-                      label: "job_reminder",
-                      purpose: "transactional",
-                      queued_at: new Date().toISOString(),
-                      message_id: `reminder-${(job as any).id}-${ch}-${leadMin}-${Date.now()}`,
-                    },
+                  await (await import("@/lib/emailQueue.server")).queueAppEmail(admin, {
+                    to: recipient, subject, html, label: "job_reminder", fromName: "Reminders",
+                    idempotencyKey: `reminder-${(job as any).id}-${ch}-${leadMin}-${Date.now()}`,
                   });
                   await admin.from("notification_log").insert({ job_id: (job as any).id, channel: ch, status: "queued" });
                   sent++;

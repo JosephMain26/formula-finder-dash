@@ -206,7 +206,7 @@ export function ExpenseDialog({ expenseId, open, onOpenChange, onChanged }: Prop
                     <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
                     <SelectContent>
                       {accounts.map((a) => (
-                        <SelectItem key={a.id} value={a.id}>{a.name}{a.number ? ` (${a.number})` : ""}</SelectItem>
+                        <SelectItem key={a.id} value={a.id}>{a.name}{a.number ? ` #${a.number}` : ""}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>

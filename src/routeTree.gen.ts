@@ -25,6 +25,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TechniciansRouteImport } from './routes/technicians'
 import { Route as UploadRouteImport } from './routes/upload'
 import { Route as SignTokenRouteImport } from './routes/sign.$token'
+import { Route as ApiPublicInboundInvoiceRouteImport } from './routes/api/public/inbound-invoice'
 import { Route as ApiPublicHooksDispatchAutomationsRouteImport } from './routes/api/public/hooks/dispatch-automations'
 import { Route as ApiPublicHooksDispatchJobRemindersRouteImport } from './routes/api/public/hooks/dispatch-job-reminders'
 import { Route as ApiPublicHooksDispatchReportAutomationsRouteImport } from './routes/api/public/hooks/dispatch-report-automations'
@@ -111,6 +112,11 @@ const SignTokenRoute = SignTokenRouteImport.update({
   path: '/sign/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicInboundInvoiceRoute = ApiPublicInboundInvoiceRouteImport.update({
+  id: '/api/public/inbound-invoice',
+  path: '/api/public/inbound-invoice',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksDispatchAutomationsRoute =
   ApiPublicHooksDispatchAutomationsRouteImport.update({
     id: '/api/public/hooks/dispatch-automations',
@@ -158,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/technicians': typeof TechniciansRoute
   '/upload': typeof UploadRoute
   '/sign/$token': typeof SignTokenRoute
+  '/api/public/inbound-invoice': typeof ApiPublicInboundInvoiceRoute
   '/api/public/hooks/dispatch-automations': typeof ApiPublicHooksDispatchAutomationsRoute
   '/api/public/hooks/dispatch-job-reminders': typeof ApiPublicHooksDispatchJobRemindersRoute
   '/api/public/hooks/dispatch-report-automations': typeof ApiPublicHooksDispatchReportAutomationsRoute
@@ -181,6 +188,7 @@ export interface FileRoutesByTo {
   '/technicians': typeof TechniciansRoute
   '/upload': typeof UploadRoute
   '/sign/$token': typeof SignTokenRoute
+  '/api/public/inbound-invoice': typeof ApiPublicInboundInvoiceRoute
   '/api/public/hooks/dispatch-automations': typeof ApiPublicHooksDispatchAutomationsRoute
   '/api/public/hooks/dispatch-job-reminders': typeof ApiPublicHooksDispatchJobRemindersRoute
   '/api/public/hooks/dispatch-report-automations': typeof ApiPublicHooksDispatchReportAutomationsRoute
@@ -205,6 +213,7 @@ export interface FileRoutesById {
   '/technicians': typeof TechniciansRoute
   '/upload': typeof UploadRoute
   '/sign/$token': typeof SignTokenRoute
+  '/api/public/inbound-invoice': typeof ApiPublicInboundInvoiceRoute
   '/api/public/hooks/dispatch-automations': typeof ApiPublicHooksDispatchAutomationsRoute
   '/api/public/hooks/dispatch-job-reminders': typeof ApiPublicHooksDispatchJobRemindersRoute
   '/api/public/hooks/dispatch-report-automations': typeof ApiPublicHooksDispatchReportAutomationsRoute
@@ -230,6 +239,7 @@ export interface FileRouteTypes {
     | '/technicians'
     | '/upload'
     | '/sign/$token'
+    | '/api/public/inbound-invoice'
     | '/api/public/hooks/dispatch-automations'
     | '/api/public/hooks/dispatch-job-reminders'
     | '/api/public/hooks/dispatch-report-automations'
@@ -253,6 +263,7 @@ export interface FileRouteTypes {
     | '/technicians'
     | '/upload'
     | '/sign/$token'
+    | '/api/public/inbound-invoice'
     | '/api/public/hooks/dispatch-automations'
     | '/api/public/hooks/dispatch-job-reminders'
     | '/api/public/hooks/dispatch-report-automations'
@@ -276,6 +287,7 @@ export interface FileRouteTypes {
     | '/technicians'
     | '/upload'
     | '/sign/$token'
+    | '/api/public/inbound-invoice'
     | '/api/public/hooks/dispatch-automations'
     | '/api/public/hooks/dispatch-job-reminders'
     | '/api/public/hooks/dispatch-report-automations'
@@ -300,6 +312,7 @@ export interface RootRouteChildren {
   TechniciansRoute: typeof TechniciansRoute
   UploadRoute: typeof UploadRoute
   SignTokenRoute: typeof SignTokenRoute
+  ApiPublicInboundInvoiceRoute: typeof ApiPublicInboundInvoiceRoute
   ApiPublicHooksDispatchAutomationsRoute: typeof ApiPublicHooksDispatchAutomationsRoute
   ApiPublicHooksDispatchJobRemindersRoute: typeof ApiPublicHooksDispatchJobRemindersRoute
   ApiPublicHooksDispatchReportAutomationsRoute: typeof ApiPublicHooksDispatchReportAutomationsRoute
@@ -421,6 +434,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/inbound-invoice': {
+      id: '/api/public/inbound-invoice'
+      path: '/api/public/inbound-invoice'
+      fullPath: '/api/public/inbound-invoice'
+      preLoaderRoute: typeof ApiPublicInboundInvoiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/dispatch-automations': {
       id: '/api/public/hooks/dispatch-automations'
       path: '/api/public/hooks/dispatch-automations'
@@ -476,6 +496,7 @@ const rootRouteChildren: RootRouteChildren = {
   TechniciansRoute: TechniciansRoute,
   UploadRoute: UploadRoute,
   SignTokenRoute: SignTokenRoute,
+  ApiPublicInboundInvoiceRoute: ApiPublicInboundInvoiceRoute,
   ApiPublicHooksDispatchAutomationsRoute:
     ApiPublicHooksDispatchAutomationsRoute,
   ApiPublicHooksDispatchJobRemindersRoute:
