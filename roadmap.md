@@ -1,4 +1,7 @@
-# W9 auto-fill
-- [x] Private SSN/EIN and W9 contact details storage.
-- [x] Automatic W9 extraction, shared review panel, and all three forms.
-- [x] Test extraction, persistence, access rules, and desktop/mobile review.
+# Products page redesign
+- [x] Purchase cost by account (admins/managers only).
+- [ ] Products page list with last purchased; categories on their own page.
+- [ ] Product sliding card: photo add/replace/delete, costs, recent invoices.
+- [ ] Invoice popup (scan + details) from the product card.
+- [ ] Product photos on estimates/invoices, client link and print.
+- [ ] Browser check.
