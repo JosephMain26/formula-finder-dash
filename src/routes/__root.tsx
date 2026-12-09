@@ -2,6 +2,7 @@ import { MessagesDock } from "@/components/MessagesDock";
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth-context";
 import { AuthGate } from "@/components/AuthGate";
+import { Toaster } from "@/components/ui/sonner";
 
 import appCss from "../styles.css?url";
 
@@ -80,6 +81,7 @@ function RootComponent() {
         <Outlet />
         <MessagesDock />
       </AuthGate>
+      <Toaster />
     </AuthProvider>
   );
 }

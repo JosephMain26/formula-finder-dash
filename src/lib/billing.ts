@@ -19,6 +19,8 @@ export interface BillingItem {
   discount_type: DiscountType;
   discount_value: number;
   sort_order: number;
+  /** Product photo carried over from the catalog (private product-photos storage). */
+  photo_path?: string | null;
 }
 
 export interface BillingDoc {
@@ -200,6 +202,7 @@ function mapItem(r: any): BillingItem {
     discount_type: (r.discount_type || "none") as DiscountType,
     discount_value: num(r.discount_value),
     sort_order: num(r.sort_order),
+    photo_path: r.photo_path ?? null,
   };
 }
 
@@ -343,6 +346,7 @@ export async function saveDocument(doc: BillingDoc, items: BillingItem[]): Promi
       discount_type: i.discount_type || "none",
       discount_value: num(i.discount_value),
       sort_order: idx,
+      photo_path: i.photo_path || null,
     };
     if (i.id) {
       await (supabase as any).from("billing_items").update(row).eq("id", i.id);

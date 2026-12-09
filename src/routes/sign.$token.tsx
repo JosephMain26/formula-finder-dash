@@ -49,6 +49,7 @@ function SignPage() {
   const [reason, setReason] = useState<string>("");
   const [doc, setDoc] = useState<PublicDoc | null>(null);
   const [items, setItems] = useState<BillingItem[]>([]);
+  const [itemPhotos, setItemPhotos] = useState<Record<string, string>>({});
   const [fullName, setFullName] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -62,6 +63,7 @@ function SignPage() {
         id: i.id, name: i.item_name || "", description: i.description, qty: Number(i.qty), unit_price: Number(i.unit_price),
         discount_type: i.discount_type, discount_value: Number(i.discount_value), sort_order: Number(i.sort_order),
       })));
+      setItemPhotos(Object.fromEntries((res.items as any[]).filter((i) => i.photo_url).map((i) => [i.id, i.photo_url as string])));
       setState("ready");
     } catch {
       setReason("error");
@@ -136,8 +138,15 @@ function SignPage() {
                 {items.map((i) => (
                   <tr key={i.id} className="border-b last:border-0">
                     <td className="py-1">
-                      <div className="font-medium">{i.name || i.description || "—"}</div>
-                      {i.name && i.description && <div className="text-xs text-muted-foreground">{i.description}</div>}
+                      <div className="flex items-center gap-2">
+                        {i.id && itemPhotos[i.id] && (
+                          <img src={itemPhotos[i.id]} alt={i.name || "Item photo"} className="h-12 w-12 shrink-0 rounded border object-cover bg-muted" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="font-medium">{i.name || i.description || "—"}</div>
+                          {i.name && i.description && <div className="text-xs text-muted-foreground">{i.description}</div>}
+                        </div>
+                      </div>
                     </td>
                     <td className="py-1 text-right">{i.qty}</td>
                     <td className="py-1 text-right">{money(i.unit_price)}</td>

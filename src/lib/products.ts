@@ -110,6 +110,11 @@ export async function createProductCategory(c: {
   return (data as ProductCategory) || null;
 }
 
+export async function updateProductCategory(id: string, patch: { name: string }): Promise<void> {
+  const { error } = await (supabase as any).from("product_categories").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
 export async function deleteProductCategory(id: string): Promise<void> {
   const { error } = await (supabase as any).from("product_categories").delete().eq("id", id);
   if (error) throw error;

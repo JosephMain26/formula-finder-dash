@@ -32,10 +32,21 @@ export const getPublicDocument = createServerFn({ method: "POST" })
     }
     const { data: items } = await (supabaseAdmin as any)
       .from("billing_items")
-      .select("id, item_name, description, qty, unit_price, discount_type, discount_value, sort_order")
+      .select("id, item_name, description, qty, unit_price, discount_type, discount_value, sort_order, photo_path")
       .eq("document_id", doc.id)
       .order("sort_order");
-    return { ok: true as const, doc, items: (items as any[]) || [] };
+    // Product photos live in private storage: hand the client short-lived links for this document's items only.
+    const rows = await Promise.all(
+      ((items as any[]) || []).map(async ({ photo_path, ...rest }) => {
+        let photo_url: string | null = null;
+        if (photo_path) {
+          const { data: signed } = await supabaseAdmin.storage.from("product-photos").createSignedUrl(photo_path, 3600);
+          photo_url = signed?.signedUrl ?? null;
+        }
+        return { ...rest, photo_url };
+      }),
+    );
+    return { ok: true as const, doc, items: rows };
   });
 
 const SENDER_DOMAIN = "notify.gedatajob.com";

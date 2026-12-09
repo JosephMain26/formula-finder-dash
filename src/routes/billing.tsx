@@ -9,7 +9,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ArrowLeft, Plus, Pencil, Trash2, Eye, CheckCircle2, FileUp, Share2, Package, FileText, Receipt } from "lucide-react";
+import { ArrowLeft, Plus, Pencil, Trash2, Eye, CheckCircle2, FileUp, Share2, Package, FileText, Receipt, FolderTree } from "lucide-react";
 import { MobileNav } from "@/components/MobileNav";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { DocumentEditorDialog, type SavedDocResult } from "@/components/billing/DocumentEditorDialog";
 import { DocumentView } from "@/components/billing/DocumentView";
 import { ProductsPanel } from "@/components/billing/ProductsPanel";
+import { CategoriesPanel } from "@/components/billing/CategoriesPanel";
 import { SmartCreateBox, type SmartDraftResult } from "@/components/billing/SmartCreateBox";
 import { ShareDocumentDialog } from "@/components/billing/ShareDocumentDialog";
 import { createProduct, loadProducts, type Product } from "@/lib/products";
@@ -306,11 +307,15 @@ function BillingPage() {
             <TabsTrigger value="estimates" className="gap-1.5"><FileText className="h-3.5 w-3.5" /> Estimates</TabsTrigger>
             <TabsTrigger value="invoices" className="gap-1.5"><Receipt className="h-3.5 w-3.5" /> Invoices</TabsTrigger>
             <TabsTrigger value="products" className="gap-1.5"><Package className="h-3.5 w-3.5" /> Products</TabsTrigger>
+            <TabsTrigger value="categories" className="gap-1.5"><FolderTree className="h-3.5 w-3.5" /> Categories</TabsTrigger>
           </TabsList>
           <TabsContent value="estimates">{renderList("estimate")}</TabsContent>
           <TabsContent value="invoices">{renderList("invoice")}</TabsContent>
           <TabsContent value="products">
             <ProductsPanel onCatalogChanged={() => loadProducts().then(setProducts)} />
+          </TabsContent>
+          <TabsContent value="categories">
+            <CategoriesPanel />
           </TabsContent>
         </Tabs>
       </main>

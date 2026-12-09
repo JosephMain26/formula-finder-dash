@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Printer } from "lucide-react";
+import { ProductPhotoThumb } from "./ProductPhotoThumb";
 import {
   computeTotals, docDiscountAmounts, itemGross, itemDiscount, loadItems, money,
   type BillingDoc, type BillingItem,
@@ -79,8 +80,13 @@ export function DocumentView({ doc, open, onOpenChange }: Props) {
               {items.map((i) => (
                 <tr key={i.id} className="border-b last:border-0">
                   <td className="py-1">
-                    <div className="font-medium">{i.name || i.description || "—"}</div>
-                    {i.name && i.description && <div className="text-xs text-muted-foreground">{i.description}</div>}
+                    <div className="flex items-center gap-2">
+                      {i.photo_path && <ProductPhotoThumb path={i.photo_path} alt={i.name || "Item photo"} className="h-12 w-12" />}
+                      <div className="min-w-0">
+                        <div className="font-medium">{i.name || i.description || "—"}</div>
+                        {i.name && i.description && <div className="text-xs text-muted-foreground">{i.description}</div>}
+                      </div>
+                    </div>
                   </td>
                   <td className="py-1 text-right">{i.qty}</td>
                   <td className="py-1 text-right">{money(i.unit_price)}</td>

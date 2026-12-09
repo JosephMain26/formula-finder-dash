@@ -60,6 +60,7 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
           description: it.description || m.product.description || "",
           qty: it.qty || 1,
           unit_price: it.unit_price > 0 ? it.unit_price : Number(m.product.unit_price) || 0,
+          photo_path: m.product.photo_path || null,
           discount_type: "none",
           discount_value: 0,
           sort_order: idx,

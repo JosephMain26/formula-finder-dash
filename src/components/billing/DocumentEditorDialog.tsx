@@ -6,7 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, BookmarkPlus, UserPlus } from "lucide-react";
+import { Plus, Trash2, BookmarkPlus, UserPlus, X } from "lucide-react";
+import { ProductPhotoThumb } from "./ProductPhotoThumb";
 import { loadProductCategories, loadProducts, categoryLabel, createProduct, type Product, type ProductCategory } from "@/lib/products";
 import { JobPhotosField } from "@/components/JobPhotosField";
 import { loadBillingTemplates, type BillingTemplate } from "@/lib/settings";
@@ -121,6 +122,7 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
           name: p.name,
           description: p.description || "",
           unit_price: Number(p.unit_price) || 0,
+          photo_path: p.photo_path || null,
         },
       ];
     });
@@ -356,6 +358,16 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
           <div className="space-y-2">
             {items.map((it, idx) => (
               <div key={idx} className="rounded-md border p-2 space-y-2">
+                {it.photo_path && (
+                  <div className="flex items-center gap-2">
+                    <ProductPhotoThumb path={it.photo_path} alt={it.name || "Item photo"} className="h-12 w-12" />
+                    <span className="text-xs text-muted-foreground">Product photo — shown on the document</span>
+                    <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs"
+                      onClick={() => updateItem(idx, { photo_path: null })}>
+                      <X className="h-3.5 w-3.5 mr-1" /> Remove photo
+                    </Button>
+                  </div>
+                )}
                 <div className="grid grid-cols-12 gap-2">
                   <div className="col-span-12 sm:col-span-6">
                     <Label className="text-[10px] text-muted-foreground">Item name</Label>
