@@ -85,6 +85,13 @@
       "when": 1796833595111,
       "tag": "0011_sender_profiles_and_deposits",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796860121766,
+      "tag": "0012_restrict_six_selected_contact_catalog_policies",
+      "breakpoints": true
     }
   ]
 }
