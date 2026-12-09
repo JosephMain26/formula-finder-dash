@@ -331,6 +331,18 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
           <p className="text-sm text-muted-foreground py-8 text-center">No matching products. Click "Add product" to create one.</p>
         ) : (
           <div className="rounded-md border divide-y">
+            <div
+              className={`grid items-center gap-2 sm:gap-3 bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground ${
+                canViewCosts
+                  ? "grid-cols-[3rem_minmax(0,1fr)_5rem_5rem_1rem] sm:grid-cols-[3rem_minmax(0,1fr)_7rem_7rem_1rem]"
+                  : "grid-cols-[3rem_minmax(0,1fr)_5rem_1rem] sm:grid-cols-[3rem_minmax(0,1fr)_7rem_1rem]"
+              }`}
+            >
+              <span className="col-span-2">Product</span>
+              {canViewCosts && <span className="text-right">My cost</span>}
+              <span className="text-right">Client&apos;s price</span>
+              <span aria-hidden />
+            </div>
             {filtered.map((p) => {
               const cat = cats.find((c) => c.id === p.category_id);
               const last = lastPurchased[p.id];
@@ -340,12 +352,17 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
                   null,
                 )
                 : null;
+              const hasClientPrice = Number(p.unit_price) !== 0;
               return (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => openProduct(p)}
-                  className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 px-3 py-2.5 text-left hover:bg-accent/40 transition-colors"
+                  className={`grid w-full items-center gap-2 sm:gap-3 px-3 py-2.5 text-left hover:bg-accent/40 transition-colors ${
+                    canViewCosts
+                      ? "grid-cols-[3rem_minmax(0,1fr)_5rem_5rem_1rem] sm:grid-cols-[3rem_minmax(0,1fr)_7rem_7rem_1rem]"
+                      : "grid-cols-[3rem_minmax(0,1fr)_5rem_1rem] sm:grid-cols-[3rem_minmax(0,1fr)_7rem_1rem]"
+                  }`}
                 >
                   <ProductPhotoThumb path={p.photo_path} alt={p.name} className="h-12 w-12" />
                   <div className="min-w-0 space-y-0.5">
@@ -360,14 +377,20 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
                       </p>
                     )}
                   </div>
-                  <div className="text-right shrink-0">
-                    {canViewCosts && Number(p.unit_price) === 0 ? (
-                      <div className="text-xs text-muted-foreground">No client price</div>
-                    ) : (
+                  {canViewCosts && (
+                    <div className="text-right tabular-nums">
+                      {latestCost?.last_cost != null ? (
+                        <div className="text-sm">{money(latestCost.last_cost)}</div>
+                      ) : (
+                        <div className="text-sm text-muted-foreground">—</div>
+                      )}
+                    </div>
+                  )}
+                  <div className="text-right tabular-nums">
+                    {hasClientPrice ? (
                       <div className="text-sm font-semibold">{money(p.unit_price)}</div>
-                    )}
-                    {canViewCosts && latestCost?.last_cost != null && (
-                      <div className="text-xs text-muted-foreground">Cost {money(latestCost.last_cost)}</div>
+                    ) : (
+                      <div className="text-sm text-muted-foreground">—</div>
                     )}
                     {p.unit && <div className="text-[11px] text-muted-foreground">/ {p.unit}</div>}
                   </div>
@@ -428,7 +451,7 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <Label className="text-xs">Client price ($)</Label>
+                <Label className="text-xs">Client&apos;s price ($)</Label>
                 <Input type="number" step="0.01" min="0" placeholder="Not set" value={form.unit_price} onChange={(e) => setForm((p) => ({ ...p, unit_price: e.target.value }))} />
                 {canViewCosts && latestEditingCost?.last_cost != null && (
                   <p className="mt-1 text-[11px] text-muted-foreground">
