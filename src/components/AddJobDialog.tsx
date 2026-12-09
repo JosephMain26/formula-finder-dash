@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { JobBillingLink } from "@/components/billing/JobBillingLink";
+import { JobBillingLink, JobDocDeposits } from "@/components/billing/JobBillingLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -1075,6 +1075,16 @@ export function JobDialog({ onJobSaved, job, trigger, open: controlledOpen, onOp
                     </div>
                   )}
                 </div>
+              )}
+              {isEdit && (job as any)?.id && (
+                <JobDocDeposits
+                  jobId={(job as any).id}
+                  jobDeposit={{
+                    deposit_received: form.deposit_received,
+                    deposit_amount: Number(form.deposit_amount) || 0,
+                    deposit_date: form.deposit_date || null,
+                  }}
+                />
               )}
               <p className="text-[11px] text-muted-foreground">
                 Deposit is tracked separately and is not counted in revenue. Revenue counts only when status is Completed.

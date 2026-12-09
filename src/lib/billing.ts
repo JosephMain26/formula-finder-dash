@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { DepositType, JobDeposit } from "@/lib/deposit";
 
 export type DocKind = "estimate" | "invoice";
 export type DiscountType = "none" | "fixed" | "percent";
@@ -60,7 +61,29 @@ export interface BillingDoc {
   share_expires_at: string | null;
   converted_from: string | null;
   converted_to: string | null;
+  /** Sender company: the saved profile plus a snapshot of its details as shown on this document. */
+  sender_profile_id: string | null;
+  sender_name: string | null;
+  sender_phone: string | null;
+  sender_email: string | null;
+  sender_address: string | null;
+  sender_website: string | null;
+  deposit_enabled: boolean;
+  deposit_type: DepositType;
+  deposit_value: number;
+  deposit_paid: boolean;
+  deposit_paid_at: string | null;
+  deposit_payment_method: string | null;
   created_at?: string;
+}
+
+export interface SenderProfile {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  website: string | null;
 }
 
 const num = (v: unknown) => {
@@ -188,6 +211,18 @@ function mapDoc(r: any): BillingDoc {
     share_expires_at: r.share_expires_at ?? null,
     converted_from: r.converted_from ?? null,
     converted_to: r.converted_to ?? null,
+    sender_profile_id: r.sender_profile_id ?? null,
+    sender_name: r.sender_name ?? null,
+    sender_phone: r.sender_phone ?? null,
+    sender_email: r.sender_email ?? null,
+    sender_address: r.sender_address ?? null,
+    sender_website: r.sender_website ?? null,
+    deposit_enabled: !!r.deposit_enabled,
+    deposit_type: r.deposit_type === "amount" ? "amount" : "percent",
+    deposit_value: r.deposit_value == null ? 50 : num(r.deposit_value),
+    deposit_paid: !!r.deposit_paid,
+    deposit_paid_at: r.deposit_paid_at ?? null,
+    deposit_payment_method: r.deposit_payment_method ?? null,
     created_at: r.created_at,
   };
 }
@@ -284,6 +319,18 @@ export function newDoc(kind: DocKind, doc_number: string): BillingDoc {
     share_expires_at: null,
     converted_from: null,
     converted_to: null,
+    sender_profile_id: null,
+    sender_name: null,
+    sender_phone: null,
+    sender_email: null,
+    sender_address: null,
+    sender_website: null,
+    deposit_enabled: false,
+    deposit_type: "percent",
+    deposit_value: 50,
+    deposit_paid: false,
+    deposit_paid_at: null,
+    deposit_payment_method: null,
   };
 }
 
@@ -314,6 +361,18 @@ export async function saveDocument(doc: BillingDoc, items: BillingItem[]): Promi
     amount_paid: num(doc.amount_paid),
     payment_method: doc.payment_method || null,
     paid: !!doc.paid,
+    sender_profile_id: doc.sender_profile_id || null,
+    sender_name: doc.sender_name?.trim() || null,
+    sender_phone: doc.sender_phone?.trim() || null,
+    sender_email: doc.sender_email?.trim() || null,
+    sender_address: doc.sender_address?.trim() || null,
+    sender_website: doc.sender_website?.trim() || null,
+    deposit_enabled: !!doc.deposit_enabled,
+    deposit_type: doc.deposit_type === "amount" ? "amount" : "percent",
+    deposit_value: num(doc.deposit_value),
+    deposit_paid: !!doc.deposit_paid,
+    deposit_paid_at: doc.deposit_paid_at || null,
+    deposit_payment_method: doc.deposit_payment_method || null,
   };
 
   let id = doc.id;
@@ -391,6 +450,69 @@ export function shareUrl(token: string) {
   return `${origin}/sign/${token}`;
 }
 
+// ---------- sender company profiles ----------
+export async function loadSenderProfiles(): Promise<SenderProfile[]> {
+  const { data, error } = await (supabase as any)
+    .from("sender_profiles").select("id,name,phone,email,address,website").order("name");
+  if (error) throw error;
+  return (data as SenderProfile[]) || [];
+}
+
+/** Create the profile, or update it when an id is given. Returns the profile id. */
+export async function saveSenderProfile(p: Omit<SenderProfile, "id"> & { id?: string | null }): Promise<string> {
+  const row = {
+    name: p.name.trim(),
+    phone: p.phone?.trim() || null,
+    email: p.email?.trim() || null,
+    address: p.address?.trim() || null,
+    website: p.website?.trim() || null,
+  };
+  if (p.id) {
+    const { error } = await (supabase as any).from("sender_profiles").update(row).eq("id", p.id);
+    if (error) throw error;
+    return p.id;
+  }
+  const { data: user } = await supabase.auth.getUser();
+  const { data, error } = await (supabase as any)
+    .from("sender_profiles").insert({ ...row, created_by: user?.user?.id ?? null }).select("id").single();
+  if (error) throw error;
+  return (data as any).id as string;
+}
+
+// ---------- deposits ----------
+/** Deposit fields of the job a document is linked to (a deposit recorded on the job counts as paid). */
+export async function loadJobDeposit(jobId: string): Promise<JobDeposit | null> {
+  const { data } = await (supabase as any)
+    .from("jobs").select("deposit_received, deposit_amount, deposit_date, deposit_payment_method")
+    .eq("id", jobId).maybeSingle();
+  return (data as JobDeposit) || null;
+}
+
+/** Mark the deposit as paid on the document, add it to the amount paid, and mirror it on the linked job. */
+export async function recordDeposit(
+  doc: BillingDoc,
+  input: { amount: number; date: string; method: string; checkNo?: string },
+) {
+  const amount = round(num(input.amount));
+  const checkNo = input.checkNo?.trim() || "";
+  await updateDocument(doc.id!, {
+    deposit_paid: true,
+    deposit_paid_at: input.date || null,
+    deposit_payment_method: [input.method, checkNo ? `#${checkNo}` : ""].filter(Boolean).join(" ") || null,
+    amount_paid: round(num(doc.amount_paid) + amount),
+  });
+  if (doc.job_id) {
+    const { error } = await (supabase as any).from("jobs").update({
+      deposit_received: true,
+      deposit_amount: amount,
+      deposit_date: input.date || null,
+      deposit_payment_method: input.method || null,
+      ...(checkNo ? { deposit_check_no: checkNo } : {}),
+    }).eq("id", doc.job_id);
+    if (error) throw error;
+  }
+}
+
 /** Copy an approved estimate into a new invoice. */
 export async function convertToInvoice(estimate: BillingDoc): Promise<string> {
   const items = await loadItems(estimate.id!);
@@ -402,7 +524,8 @@ export async function convertToInvoice(estimate: BillingDoc): Promise<string> {
     doc_number,
     status: "unpaid",
     paid: false,
-    amount_paid: 0,
+    // A deposit already paid on the estimate carries over, so the invoice shows the balance due.
+    amount_paid: estimate.deposit_paid ? num(estimate.amount_paid) : 0,
     issue_date: new Date().toISOString().slice(0, 10),
     share_token: null,
     share_expires_at: null,

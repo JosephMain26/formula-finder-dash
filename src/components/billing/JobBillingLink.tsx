@@ -5,6 +5,29 @@ import { Badge } from "@/components/ui/badge";
 import { Receipt } from "lucide-react";
 import { DocumentEditorDialog } from "@/components/billing/DocumentEditorDialog";
 import { loadDocumentsForJob, money, type BillingDoc } from "@/lib/billing";
+import { depositSummary, type JobDeposit } from "@/lib/deposit";
+
+/** Linked estimates/invoices with their deposit due / paid / balance, shown next to the job's deposit fields. */
+export function JobDocDeposits({ jobId, jobDeposit }: { jobId: string; jobDeposit: JobDeposit }) {
+  const [docs, setDocs] = useState<BillingDoc[]>([]);
+  useEffect(() => {
+    loadDocumentsForJob(jobId).then(setDocs).catch(() => setDocs([]));
+  }, [jobId]);
+  const rows = docs.map((d) => ({ d, s: depositSummary(d, d.total, jobDeposit) })).filter((r) => r.s.show);
+  if (rows.length === 0) return null;
+  return (
+    <ul className="space-y-1 text-xs">
+      {rows.map(({ d, s }) => (
+        <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md border bg-background px-2 py-1.5">
+          <span className="font-medium capitalize">{d.kind} {d.doc_number}</span>
+          <span>Deposit due {money(s.due)}</span>
+          <span>{s.paid ? `Paid ${money(s.paidAmount)}${s.paidAt ? ` on ${s.paidAt}` : ""}` : "Not paid"}</span>
+          <span className="ml-auto font-medium">Balance {money(s.balance)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** Compact billing section shown inside the job form (edit mode). */
 export function JobBillingLink({ jobId }: { jobId: string }) {

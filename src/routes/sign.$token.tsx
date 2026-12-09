@@ -7,6 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { SignaturePad } from "@/components/billing/SignaturePad";
 import { getPublicDocument, signDocument } from "@/lib/billing.functions";
+import { AddressMap } from "@/components/billing/AddressMap";
+import { DepositLines, SenderHeader } from "@/components/billing/DepositLines";
+import { depositSummary, type DepositType, type JobDeposit } from "@/lib/deposit";
 import { computeTotals, docDiscountAmounts, itemDiscount, itemGross, money, type BillingItem, type DiscountRule } from "@/lib/billing";
 
 export const Route = createFileRoute("/sign/$token")({
@@ -41,6 +44,18 @@ type PublicDoc = {
   signed_ip: string | null;
   signed_at: string | null;
   signed_user_agent: string | null;
+  amount_paid: number;
+  sender_name: string | null;
+  sender_phone: string | null;
+  sender_email: string | null;
+  sender_address: string | null;
+  sender_website: string | null;
+  deposit_enabled: boolean;
+  deposit_type: DepositType;
+  deposit_value: number;
+  deposit_paid: boolean;
+  deposit_paid_at: string | null;
+  deposit_payment_method: string | null;
 };
 
 function SignPage() {
@@ -50,6 +65,7 @@ function SignPage() {
   const [doc, setDoc] = useState<PublicDoc | null>(null);
   const [items, setItems] = useState<BillingItem[]>([]);
   const [itemPhotos, setItemPhotos] = useState<Record<string, string>>({});
+  const [jobDeposit, setJobDeposit] = useState<JobDeposit | null>(null);
   const [fullName, setFullName] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -59,6 +75,7 @@ function SignPage() {
       const res = await getPublicDocument({ data: { token } });
       if (!res.ok) { setReason(res.reason); setState("error"); return; }
       setDoc(res.doc as PublicDoc);
+      setJobDeposit(res.job_deposit);
       setItems((res.items as any[]).map((i) => ({
         id: i.id, name: i.item_name || "", description: i.description, qty: Number(i.qty), unit_price: Number(i.unit_price),
         discount_type: i.discount_type, discount_value: Number(i.discount_value), sort_order: Number(i.sort_order),
@@ -106,12 +123,26 @@ function SignPage() {
   const totals = computeTotals(items, doc.discounts || [], doc.tax_rate);
   const docAmounts = docDiscountAmounts(items, doc.discounts || []);
   const isEstimate = doc.kind === "estimate";
+  const deposit = depositSummary(
+    {
+      deposit_enabled: !!doc.deposit_enabled,
+      deposit_type: doc.deposit_type === "amount" ? "amount" : "percent",
+      deposit_value: Number(doc.deposit_value) || 0,
+      deposit_paid: !!doc.deposit_paid,
+      deposit_paid_at: doc.deposit_paid_at,
+      deposit_payment_method: doc.deposit_payment_method,
+      amount_paid: Number(doc.amount_paid) || 0,
+    },
+    totals.total,
+    jobDeposit,
+  );
   const titleLabel = isEstimate ? "Estimate" : "Invoice";
 
   return (
     <div className="min-h-screen bg-muted/30 py-8 px-4">
       <div className="mx-auto max-w-2xl space-y-4">
         <Card>
+          {doc.sender_name && <div className="px-6 pt-6 text-sm"><SenderHeader d={doc} /></div>}
           <CardHeader className="flex flex-row items-start justify-between gap-2">
             <div>
               <CardTitle className="text-lg">{titleLabel} {doc.doc_number}</CardTitle>
@@ -125,6 +156,15 @@ function SignPage() {
             </Button>
           </CardHeader>
           <CardContent className="text-sm space-y-4">
+            {doc.client_address && (
+              <div className="space-y-2">
+                <div>
+                  <div className="text-xs text-muted-foreground">Job address</div>
+                  <div>{doc.client_address}</div>
+                </div>
+                <AddressMap address={doc.client_address} />
+              </div>
+            )}
             <table className="w-full">
               <thead>
                 <tr className="border-b text-xs text-muted-foreground">
@@ -169,6 +209,7 @@ function SignPage() {
               ))}
               <div className="flex justify-between"><span className="text-muted-foreground">Tax ({doc.tax_rate}%)</span><span>{money(totals.tax_total)}</span></div>
               <div className="flex justify-between font-semibold border-t pt-1"><span>Total</span><span>{money(totals.total)}</span></div>
+              <DepositLines s={deposit} />
             </div>
 
             {doc.notes && <div><div className="text-xs text-muted-foreground">Notes</div><p>{doc.notes}</p></div>}
@@ -201,6 +242,9 @@ function SignPage() {
                 <Label className="text-xs">Signature</Label>
                 <SignaturePad onChange={setSignature} />
               </div>
+              {deposit.show && !deposit.paid && deposit.due > 0 && (
+                <p className="text-sm font-medium">A deposit of {money(deposit.due)} is required to schedule the job.</p>
+              )}
               <p className="text-xs text-muted-foreground">
                 By signing you approve this estimate. Your name, signature, IP address, date, time and device information are recorded.
               </p>

@@ -78,6 +78,13 @@
       "when": 1796782644799,
       "tag": "0010_vendor_aliases_price_alerts_inbound_source",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796833595111,
+      "tag": "0011_sender_profiles_and_deposits",
+      "breakpoints": true
     }
   ]
 }

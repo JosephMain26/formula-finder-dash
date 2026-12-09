@@ -6,7 +6,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, BookmarkPlus, UserPlus, X } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Plus, Trash2, BookmarkPlus, UserPlus, X, ChevronsUpDown } from "lucide-react";
+import { computeDeposit, type DepositType } from "@/lib/deposit";
 import { ProductPhotoThumb } from "./ProductPhotoThumb";
 import { loadProductCategories, loadProducts, categoryLabel, createProduct, type Product, type ProductCategory } from "@/lib/products";
 import { JobPhotosField } from "@/components/JobPhotosField";
@@ -15,8 +20,8 @@ import { toast } from "sonner";
 import type { SmartDraftResult } from "./SmartCreateBox";
 import {
   computeTotals, docDiscountAmounts, emptyItem, itemNet, loadItems, makeId, money,
-  newDoc, nextDocNumber, saveDocument,
-  type BillingDoc, type BillingItem, type DiscountRule, type DocKind,
+  newDoc, nextDocNumber, saveDocument, loadSenderProfiles, saveSenderProfile,
+  type BillingDoc, type BillingItem, type DiscountRule, type DocKind, type SenderProfile,
 } from "@/lib/billing";
 
 type ClientRow = { id: string; name: string; phone: string | null; email: string | null; address: string | null };
@@ -59,10 +64,15 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
   const [addingClient, setAddingClient] = useState(false);
   const [newClient, setNewClient] = useState({ name: "", phone: "", email: "", address: "" });
   const [creatingClient, setCreatingClient] = useState(false);
+  const [senders, setSenders] = useState<SenderProfile[]>([]);
+  const [senderOpen, setSenderOpen] = useState(false);
+  const [saveSender, setSaveSender] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setAddingClient(false);
+    setSaveSender(false);
+    loadSenderProfiles().then(setSenders).catch(() => setSenders([]));
     (supabase as any).from("clients").select("id,name,phone,email,address").order("name")
       .then(({ data }: any) => setClients((data as ClientRow[]) || []));
     (supabase as any).from("jobs").select("id,po_number,job_date,address,price")
@@ -103,6 +113,24 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
 
   const totals = useMemo(() => computeTotals(items, form.discounts, form.tax_rate), [items, form.discounts, form.tax_rate]);
   const docAmounts = useMemo(() => docDiscountAmounts(items, form.discounts), [items, form.discounts]);
+  const deposit = computeDeposit(totals.total, form.deposit_type, form.deposit_value);
+  const senderLabel =
+    senders.find((p) => p.id === form.sender_profile_id)?.name ||
+    (form.sender_name?.trim() ? "Custom sender" : "My business (default)");
+
+  /** Fill the sender fields from a saved profile, or clear them to use the default business header. */
+  function pickSender(p: SenderProfile | null) {
+    setForm((prev) => ({
+      ...prev,
+      sender_profile_id: p?.id ?? null,
+      sender_name: p?.name ?? null,
+      sender_phone: p?.phone ?? null,
+      sender_email: p?.email ?? null,
+      sender_address: p?.address ?? null,
+      sender_website: p?.website ?? null,
+    }));
+    setSenderOpen(false);
+  }
 
   const set = <K extends keyof BillingDoc>(k: K, v: BillingDoc[K]) => setForm((p) => ({ ...p, [k]: v }));
 
@@ -201,7 +229,19 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
     setSaving(true);
     try {
       const isNew = !doc?.id;
-      const savedId = await saveDocument(form, validItems);
+      let toSave = form;
+      if (saveSender && form.sender_name?.trim()) {
+        const profileId = await saveSenderProfile({
+          id: form.sender_profile_id,
+          name: form.sender_name,
+          phone: form.sender_phone,
+          email: form.sender_email,
+          address: form.sender_address,
+          website: form.sender_website,
+        });
+        toSave = { ...form, sender_profile_id: profileId };
+      }
+      const savedId = await saveDocument(toSave, validItems);
       const existingNames = new Set(products.map((p) => p.name.trim().toLowerCase()));
       const unsavedItems = validItems
         .map((i) => ({
@@ -229,6 +269,48 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
             {doc?.id ? "Edit" : "New"} {activeKind === "estimate" ? "estimate" : "invoice"} {form.doc_number && `· ${form.doc_number}`}
           </DialogTitle>
         </DialogHeader>
+
+        <div className="rounded-md border p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label className="text-sm font-medium">Sender company</Label>
+            <Popover open={senderOpen} onOpenChange={setSenderOpen}>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="outline" size="sm" className="w-full sm:w-64 justify-between font-normal">
+                  <span className="truncate">{senderLabel}</span>
+                  <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-64 p-0" align="end">
+                <Command>
+                  <CommandInput placeholder="Search companies…" />
+                  <CommandList>
+                    <CommandEmpty>No company found.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem value="My business (default)" onSelect={() => pickSender(null)}>My business (default)</CommandItem>
+                      {senders.map((p) => (
+                        <CommandItem key={p.id} value={`${p.name} ${p.id}`} onSelect={() => pickSender(p)}>{p.name}</CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Input placeholder="Company name" value={form.sender_name || ""} onChange={(e) => set("sender_name", e.target.value)} />
+            <Input placeholder="Phone" value={form.sender_phone || ""} onChange={(e) => set("sender_phone", e.target.value)} />
+            <Input placeholder="Email" type="email" value={form.sender_email || ""} onChange={(e) => set("sender_email", e.target.value)} />
+            <Input placeholder="Website" value={form.sender_website || ""} onChange={(e) => set("sender_website", e.target.value)} />
+            <Input className="sm:col-span-2" placeholder="Address" value={form.sender_address || ""} onChange={(e) => set("sender_address", e.target.value)} />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="flex items-center gap-2 text-xs">
+              <Checkbox checked={saveSender} disabled={!form.sender_name?.trim()} onCheckedChange={(v) => setSaveSender(!!v)} />
+              Save as company profile
+            </label>
+            <span className="text-[11px] text-muted-foreground">Leave the name empty to use your default header.</span>
+          </div>
+        </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -522,6 +604,28 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
             <div className="flex justify-between"><span className="text-muted-foreground">Document discounts</span><span>-{money(totals.docDiscountTotal)}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Tax</span><span>{money(totals.tax_total)}</span></div>
             <div className="flex justify-between border-t pt-1 font-semibold"><span>Total</span><span>{money(totals.total)}</span></div>
+            <div className="border-t pt-2 mt-2 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="deposit-switch" className="text-xs">Request deposit</Label>
+                <Switch id="deposit-switch" checked={form.deposit_enabled} onCheckedChange={(v) => set("deposit_enabled", !!v)} />
+              </div>
+              {form.deposit_enabled && (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Select value={form.deposit_type} onValueChange={(v) => set("deposit_type", v as DepositType)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="percent">% Percent</SelectItem>
+                        <SelectItem value="amount">$ Fixed</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Input type="number" step="0.01" min="0" value={form.deposit_value} onChange={(e) => set("deposit_value", Number(e.target.value))} />
+                  </div>
+                  <div className="flex justify-between font-medium"><span>Deposit due now</span><span>{money(deposit.deposit)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Balance due upon completion</span><span>{money(deposit.balance)}</span></div>
+                </>
+              )}
+            </div>
           </div>
         </div>
 

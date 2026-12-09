@@ -381,7 +381,7 @@ function BillingPage() {
         </DialogContent>
       </Dialog>
 
-      <DocumentView doc={viewDoc} open={!!viewDoc} onOpenChange={(v) => !v && setViewDoc(null)} />
+      <DocumentView doc={viewDoc} open={!!viewDoc} onOpenChange={(v) => !v && setViewDoc(null)} onUpdated={refresh} />
     </div>
   );
 }

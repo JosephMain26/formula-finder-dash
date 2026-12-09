@@ -10,3 +10,5 @@
 - Queue every app email through `queueAppEmail` in `src/lib/emailQueue.server.ts`: the email service rejects sends without an idempotency key, a text body and the recipient's unsubscribe token.
 - `price_alerts` is cost data: admin/manager-only RLS, emailed only to the owner address, never written to `app_alerts` or client-facing output.
 - Install `xlsx` from the official versioned SheetJS archive and retain its integrity in `bun.lock`; patched releases are not published to the npm registry.
+- Deposit amounts, paid state and balances on estimates/invoices come from `computeDeposit` / `depositSummary` in `src/lib/deposit.ts` (tested); a deposit on the linked job counts as paid, and `recordDeposit` in `src/lib/billing.ts` writes both the document and the job.
+- Documents store a snapshot of the sender company (`sender_*`), separate from the partner `companies` table; render it with `SenderHeader` and never read `sender_profiles` on the public sign page.

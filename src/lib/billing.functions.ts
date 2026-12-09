@@ -13,20 +13,30 @@ const SignSchema = z.object({
 });
 
 const SAFE_COLUMNS =
-  "id, kind, doc_number, client_name, client_email, client_phone, client_address, status, issue_date, due_date, tax_rate, notes, terms, discounts, subtotal, discount_total, tax_total, total, signer_name, signature_data_url, signed_ip, signed_at, signed_user_agent, share_expires_at";
+  "id, kind, doc_number, client_name, client_email, client_phone, client_address, status, issue_date, due_date, tax_rate, notes, terms, discounts, subtotal, discount_total, tax_total, total, signer_name, signature_data_url, signed_ip, signed_at, signed_user_agent, share_expires_at, amount_paid, job_id, sender_name, sender_phone, sender_email, sender_address, sender_website, deposit_enabled, deposit_type, deposit_value, deposit_paid, deposit_paid_at, deposit_payment_method";
 
 /** Public, read-only view of a shared estimate/invoice by share token. */
 export const getPublicDocument = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => TokenSchema.parse(input))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: doc, error } = await (supabaseAdmin as any)
+    const { data: row, error } = await (supabaseAdmin as any)
       .from("billing_documents")
       .select(SAFE_COLUMNS)
       .eq("share_token", data.token)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!doc) return { ok: false as const, reason: "not_found" as const };
+    if (!row) return { ok: false as const, reason: "not_found" as const };
+    // The job id stays on the server; only the linked job's deposit status is shared.
+    const { job_id, ...doc } = row as Record<string, any>;
+    let job_deposit: { deposit_received: boolean; deposit_amount: number; deposit_date: string | null } | null = null;
+    if (job_id) {
+      const { data: job } = await (supabaseAdmin as any)
+        .from("jobs").select("deposit_received, deposit_amount, deposit_date").eq("id", job_id).maybeSingle();
+      if (job?.deposit_received) {
+        job_deposit = { deposit_received: true, deposit_amount: Number(job.deposit_amount) || 0, deposit_date: job.deposit_date ?? null };
+      }
+    }
     if (doc.share_expires_at && new Date(doc.share_expires_at).getTime() < Date.now()) {
       return { ok: false as const, reason: "expired" as const };
     }
@@ -46,7 +56,7 @@ export const getPublicDocument = createServerFn({ method: "POST" })
         return { ...rest, photo_url };
       }),
     );
-    return { ok: true as const, doc, items: rows };
+    return { ok: true as const, doc, items: rows, job_deposit };
   });
 
 const SENDER_DOMAIN = "notify.gedatajob.com";

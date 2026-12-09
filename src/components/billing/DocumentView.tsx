@@ -2,10 +2,18 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Printer } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Printer, HandCoins } from "lucide-react";
+import { toast } from "sonner";
+import { AddressMap } from "./AddressMap";
+import { DepositLines, SenderHeader } from "./DepositLines";
+import { depositSummary, type JobDeposit } from "@/lib/deposit";
+import { loadPaymentMethods, type PaymentMethod } from "@/lib/settings";
 import { ProductPhotoThumb } from "./ProductPhotoThumb";
 import {
-  computeTotals, docDiscountAmounts, itemGross, itemDiscount, loadItems, money,
+  computeTotals, docDiscountAmounts, itemGross, itemDiscount, loadDocumentById, loadItems, loadJobDeposit, money, recordDeposit,
   type BillingDoc, type BillingItem,
 } from "@/lib/billing";
 
@@ -13,11 +21,26 @@ interface Props {
   doc: BillingDoc | null;
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  /** Called after a deposit is recorded so lists can refresh. */
+  onUpdated?: () => void;
 }
 
 /** Read-only, print-friendly view of an estimate/invoice, including the signature audit block. */
-export function DocumentView({ doc, open, onOpenChange }: Props) {
+export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Props) {
+  const [fresh, setFresh] = useState<BillingDoc | null>(null);
+  const doc = fresh && fresh.id === docProp?.id ? fresh : docProp;
   const [items, setItems] = useState<BillingItem[]>([]);
+  const [jobDeposit, setJobDeposit] = useState<JobDeposit | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [methods, setMethods] = useState<PaymentMethod[]>([]);
+  const [dep, setDep] = useState({ amount: "", date: "", method: "", checkNo: "" });
+  const [savingDep, setSavingDep] = useState(false);
+
+  useEffect(() => {
+    setJobDeposit(null);
+    setRecording(false);
+    if (open && doc?.job_id) loadJobDeposit(doc.job_id).then(setJobDeposit).catch(() => setJobDeposit(null));
+  }, [open, doc?.id, doc?.job_id]);
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
 
   useEffect(() => {
@@ -37,6 +60,32 @@ export function DocumentView({ doc, open, onOpenChange }: Props) {
   if (!doc) return null;
   const totals = computeTotals(items, doc.discounts, doc.tax_rate);
   const docAmounts = docDiscountAmounts(items, doc.discounts);
+  const deposit = depositSummary(doc, totals.total, jobDeposit);
+
+  function startRecording() {
+    setDep({ amount: String(deposit.due), date: new Date().toLocaleDateString("en-CA"), method: "", checkNo: "" });
+    setRecording(true);
+    if (methods.length === 0) loadPaymentMethods().then(setMethods).catch(() => setMethods([]));
+  }
+
+  async function saveDeposit() {
+    const amount = Number(dep.amount);
+    if (!doc?.id || !(amount > 0)) { toast.error("Enter the deposit amount."); return; }
+    setSavingDep(true);
+    try {
+      await recordDeposit(doc, { amount, date: dep.date, method: dep.method, checkNo: dep.checkNo });
+      const [updated, job] = await Promise.all([loadDocumentById(doc.id), doc.job_id ? loadJobDeposit(doc.job_id) : null]);
+      setFresh(updated);
+      setJobDeposit(job);
+      setRecording(false);
+      toast.success(doc.job_id ? "Deposit recorded and saved on the linked job" : "Deposit recorded");
+      onUpdated?.();
+    } catch (e: any) {
+      toast.error(e?.message || "Could not record the deposit");
+    } finally {
+      setSavingDep(false);
+    }
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -44,13 +93,56 @@ export function DocumentView({ doc, open, onOpenChange }: Props) {
         <DialogHeader>
           <DialogTitle className="flex items-center justify-between gap-2">
             <span>{doc.kind === "estimate" ? "Estimate" : "Invoice"} {doc.doc_number}</span>
-            <Button variant="outline" size="sm" onClick={() => window.print()}>
-              <Printer className="h-3.5 w-3.5 mr-1" /> Print / PDF
-            </Button>
+            <span className="flex flex-wrap justify-end gap-1 print:hidden">
+              {deposit.show && !deposit.paid && (
+                <Button variant="outline" size="sm" onClick={startRecording}>
+                  <HandCoins className="h-3.5 w-3.5 mr-1" /> Record deposit
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => window.print()}>
+                <Printer className="h-3.5 w-3.5 mr-1" /> Print / PDF
+              </Button>
+            </span>
           </DialogTitle>
         </DialogHeader>
 
+        {recording && (
+          <div className="rounded-md border bg-muted/40 p-3 space-y-2 print:hidden">
+            <div className="text-xs font-medium">Record deposit</div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-xs">Amount</Label>
+                <Input type="number" step="0.01" min="0" value={dep.amount} onChange={(e) => setDep((p) => ({ ...p, amount: e.target.value }))} />
+              </div>
+              <div>
+                <Label className="text-xs">Date</Label>
+                <Input type="date" value={dep.date} onChange={(e) => setDep((p) => ({ ...p, date: e.target.value }))} />
+              </div>
+              <div>
+                <Label className="text-xs">Payment method</Label>
+                <Select value={dep.method} onValueChange={(v) => setDep((p) => ({ ...p, method: v }))}>
+                  <SelectTrigger><SelectValue placeholder={methods.length ? "Select method" : "Add methods in Settings"} /></SelectTrigger>
+                  <SelectContent>
+                    {methods.map((m) => <SelectItem key={m.id} value={m.name}>{m.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              {dep.method.toLowerCase().includes("check") && (
+                <div>
+                  <Label className="text-xs">Check number</Label>
+                  <Input value={dep.checkNo} onChange={(e) => setDep((p) => ({ ...p, checkNo: e.target.value }))} />
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setRecording(false)}>Cancel</Button>
+              <Button size="sm" onClick={saveDeposit} disabled={savingDep}>{savingDep ? "Saving…" : "Save deposit"}</Button>
+            </div>
+          </div>
+        )}
+
         <div id="billing-print" className="space-y-4 text-sm">
+          <SenderHeader d={doc} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <div className="text-xs text-muted-foreground">Billed to</div>
@@ -65,6 +157,8 @@ export function DocumentView({ doc, open, onOpenChange }: Props) {
               <div className="capitalize">Status: {doc.status}</div>
             </div>
           </div>
+
+          <AddressMap address={doc.client_address} />
 
           <table className="w-full text-sm">
             <thead>
@@ -112,6 +206,10 @@ export function DocumentView({ doc, open, onOpenChange }: Props) {
             <div className="flex justify-between font-semibold border-t pt-1"><span>Total</span><span>{money(totals.total)}</span></div>
             {doc.kind === "invoice" && (
               <div className="flex justify-between"><span className="text-muted-foreground">Paid</span><span>{money(doc.amount_paid)}</span></div>
+            )}
+            <DepositLines s={deposit} />
+            {deposit.paid && deposit.method && (
+              <div className="text-right text-xs text-muted-foreground">Deposit paid by {deposit.method}</div>
             )}
           </div>
 

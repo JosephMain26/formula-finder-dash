@@ -10,3 +10,8 @@
 # Dependency security
 - [x] Apply available dependency scan fixes and verify resolved lockfile versions.
 - [x] Run affected tests and check the automatic build; registry dependencies scan clean and official xlsx archive is version 0.20.3.
+
+# Estimates & invoices: sender, map, deposits
+- [x] Sender company profiles with per-document snapshot.
+- [x] Map of the job address on the document and share page.
+- [x] Deposits: request, record, sync with the linked job, carry to invoice.

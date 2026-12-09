@@ -174,6 +174,12 @@ export type Database = {
           converted_to: string | null
           created_at: string
           created_by: string | null
+          deposit_enabled: boolean
+          deposit_paid: boolean
+          deposit_paid_at: string | null
+          deposit_payment_method: string | null
+          deposit_type: string
+          deposit_value: number
           discount_total: number
           discounts: NonNullable<Json>
           doc_number: string
@@ -186,6 +192,12 @@ export type Database = {
           paid: boolean
           payment_method: string | null
           photos: NonNullable<Json>
+          sender_address: string | null
+          sender_email: string | null
+          sender_name: string | null
+          sender_phone: string | null
+          sender_profile_id: string | null
+          sender_website: string | null
           share_expires_at: string | null
           share_token: string | null
           signature_data_url: string | null
@@ -216,6 +228,12 @@ export type Database = {
           converted_to?: string | null
           created_at?: string
           created_by?: string | null
+          deposit_enabled?: boolean
+          deposit_paid?: boolean
+          deposit_paid_at?: string | null
+          deposit_payment_method?: string | null
+          deposit_type?: string
+          deposit_value?: number
           discount_total?: number
           discounts?: NonNullable<Json>
           doc_number: string
@@ -228,6 +246,12 @@ export type Database = {
           paid?: boolean
           payment_method?: string | null
           photos?: NonNullable<Json>
+          sender_address?: string | null
+          sender_email?: string | null
+          sender_name?: string | null
+          sender_phone?: string | null
+          sender_profile_id?: string | null
+          sender_website?: string | null
           share_expires_at?: string | null
           share_token?: string | null
           signature_data_url?: string | null
@@ -257,6 +281,12 @@ export type Database = {
           converted_to?: string | null
           created_at?: string
           created_by?: string | null
+          deposit_enabled?: boolean
+          deposit_paid?: boolean
+          deposit_paid_at?: string | null
+          deposit_payment_method?: string | null
+          deposit_type?: string
+          deposit_value?: number
           discount_total?: number
           discounts?: NonNullable<Json>
           doc_number?: string
@@ -269,6 +299,12 @@ export type Database = {
           paid?: boolean
           payment_method?: string | null
           photos?: NonNullable<Json>
+          sender_address?: string | null
+          sender_email?: string | null
+          sender_name?: string | null
+          sender_phone?: string | null
+          sender_profile_id?: string | null
+          sender_website?: string | null
           share_expires_at?: string | null
           share_token?: string | null
           signature_data_url?: string | null
@@ -297,6 +333,13 @@ export type Database = {
             columns: ["job_id"]
             isOneToOne: false
             referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "billing_documents_sender_profile_id_fkey"
+            columns: ["sender_profile_id"]
+            isOneToOne: false
+            referencedRelation: "sender_profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1904,6 +1947,43 @@ export type Database = {
             referencedColumns: ["key"]
           },
         ]
+      }
+      sender_profiles: {
+        Row: {
+          address: string | null
+          created_at: string
+          created_by: string | null
+          email: string | null
+          id: string
+          name: string
+          phone: string | null
+          updated_at: string
+          website: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          id?: string
+          name: string
+          phone?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          id?: string
+          name?: string
+          phone?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: []
       }
       suppressed_emails: {
         Row: {
