@@ -8,4 +8,4 @@
 - Supplier-invoice reading lives in `src/lib/expenseParse.server.ts` (`processExpense` = AI read + price-alert check + admin email) and is shared by `parseExpense` and `/api/public/inbound-invoice`; keep it session-free so the service-role path keeps working.
 - Vendor, account-number and SKU matching rules live in the pure `src/lib/expenseMatch.ts` (tested); change matching there, not inline.
 - Queue every app email through `queueAppEmail` in `src/lib/emailQueue.server.ts`: the email service rejects sends without an idempotency key, a text body and the recipient's unsubscribe token.
-- `price_alerts` is cost data: admin/manager-only RLS, emailed to admins only, never written to `app_alerts` or client-facing output.
+- `price_alerts` is cost data: admin/manager-only RLS, emailed only to the owner address, never written to `app_alerts` or client-facing output.

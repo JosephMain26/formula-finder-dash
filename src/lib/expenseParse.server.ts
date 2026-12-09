@@ -347,8 +347,8 @@ const usd = (n: number | null) =>
   `$${Number(n ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
- * One email per invoice to every admin, summarizing that invoice's price changes.
- * Costs are internal, so this only ever goes to admin accounts. Uses the service role.
+ * One email per invoice to the owner address, summarizing that invoice's price changes.
+ * Costs are internal. Uses the service role.
  */
 export async function emailPriceAlerts(expenseId: string, alerts: PriceAlertDetail[], appOrigin?: string): Promise<void> {
   if (!alerts.length) return;
@@ -360,13 +360,7 @@ export async function emailPriceAlerts(expenseId: string, alerts: PriceAlertDeta
     .select("invoice_number, invoice_date, vendors(name)")
     .eq("id", expenseId)
     .maybeSingle();
-  const { data: roles } = await admin.from("user_roles").select("user_id").eq("role", "admin");
-  const ids = Array.from(new Set<string>(((roles as any[]) ?? []).map((r) => r.user_id).filter(Boolean)));
-  if (!ids.length) return;
-  const { data: profs } = await admin.from("profiles").select("email").in("id", ids);
-  const emails = Array.from(
-    new Set<string>(((profs as any[]) ?? []).map((p) => String(p.email ?? "").trim().toLowerCase()).filter(Boolean)),
-  );
+  const to = process.env["PRICE_ALERT_EMAIL"]?.trim() || "maintenanceal24@gmail.com";
 
   const vendor = exp?.vendors?.name || "Supplier";
   const ref = exp?.invoice_number ? `invoice #${exp.invoice_number}` : "a new invoice";
@@ -402,16 +396,14 @@ export async function emailPriceAlerts(expenseId: string, alerts: PriceAlertDeta
     ${link}
   </div>`;
 
-  for (const to of emails) {
-    await queueAppEmail(admin, {
-      to,
-      subject: `Price changes: ${vendor} ${ref} (${alerts.length})`,
-      html,
-      label: "price_alert",
-      idempotencyKey: `price-alerts-${expenseId}-${to}`,
-      fromName: "Price alerts",
-    });
-  }
+  await queueAppEmail(admin, {
+    to,
+    subject: `Price changes: ${vendor} ${ref} (${alerts.length})`,
+    html,
+    label: "price_alert",
+    idempotencyKey: `price-alerts-${expenseId}-${to}`,
+    fromName: "Price alerts",
+  });
 }
 
 /** Parse + price check + email, for callers that already verified who is asking. */

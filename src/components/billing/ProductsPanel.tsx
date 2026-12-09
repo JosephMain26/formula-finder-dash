@@ -325,6 +325,12 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
             {filtered.map((p) => {
               const cat = cats.find((c) => c.id === p.category_id);
               const last = lastPurchased[p.id];
+              const latestCost = canViewCosts
+                ? (costsByProduct[p.id] || []).reduce<ProductCost | null>(
+                  (latest, cost) => !latest || (cost.last_purchase_date || "") > (latest.last_purchase_date || "") ? cost : latest,
+                  null,
+                )
+                : null;
               return (
                 <button
                   key={p.id}
@@ -346,7 +352,14 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
                     )}
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-sm font-semibold">{money(p.unit_price)}</div>
+                    {canViewCosts && Number(p.unit_price) === 0 ? (
+                      <div className="text-xs text-muted-foreground">No client price</div>
+                    ) : (
+                      <div className="text-sm font-semibold">{money(p.unit_price)}</div>
+                    )}
+                    {canViewCosts && latestCost?.last_cost != null && (
+                      <div className="text-xs text-muted-foreground">Cost {money(latestCost.last_cost)}</div>
+                    )}
                     {p.unit && <div className="text-[11px] text-muted-foreground">/ {p.unit}</div>}
                   </div>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
