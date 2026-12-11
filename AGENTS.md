@@ -7,6 +7,7 @@
 - Line-item product photos are stored as `billing_items.photo_path` in the private `product-photos` bucket; staff views sign them with `ProductPhotoThumb`, the public sign page only gets short-lived URLs from `getPublicDocument`.
 - Supplier-invoice reading lives in `src/lib/expenseParse.server.ts` (`processExpense` = AI read + price-alert check + admin email) and is shared by `parseExpense` and `/api/public/inbound-invoice`; keep it session-free so the service-role path keeps working.
 - Vendor, account-number and SKU matching rules live in the pure `src/lib/expenseMatch.ts` (tested); change matching there, not inline.
+- `expense_accounts.kind` separates categories (`expenses.category_id`) from supplier accounts (`expenses.account_id`, linked to a vendor); never store a category in `account_id`, and embed with the explicit FK names (`expense_accounts!expenses_account_id_fkey`) because two FKs make a bare embed ambiguous.
 - Queue every app email through `queueAppEmail` in `src/lib/emailQueue.server.ts`: the email service rejects sends without an idempotency key, a text body and the recipient's unsubscribe token.
 - `price_alerts` is cost data: admin/manager-only RLS, emailed only to the owner address, never written to `app_alerts` or client-facing output.
 - Install `xlsx` from the official versioned SheetJS archive and retain its integrity in `bun.lock`; patched releases are not published to the npm registry.

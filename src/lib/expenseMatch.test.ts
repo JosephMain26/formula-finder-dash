@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 import {
-  accountLabel, collapseSwaps, findDuplicateOrder, matchAccount, matchProductBySku, matchVendor, orderKey,
+  accountLabel, collapseSwaps, findDuplicateOrder, matchAccount, matchProductBySku, matchSupplierAccount, pickCategory, matchVendor, orderKey,
   pctChange, priceChanged,
 } from "./expenseMatch";
 
@@ -29,6 +29,31 @@ describe("vendor matching", () => {
   it("returns nothing for an unknown supplier, so a new vendor is created", () => {
     assert.equal(matchVendor(vendors, "Clopay Building Products"), null);
     assert.equal(matchVendor(vendors, "Holidnex Supply"), null);
+  });
+});
+
+describe("category vs supplier account", () => {
+  const all = [
+    { id: "parts", name: "Parts & Materials", kind: "category" },
+    { id: "tools", name: "Tools & Equipment", kind: "category", number: "992558" },
+    { id: "amarr-pro", name: "Amarr - Pro Garage Doors LLC", number: "992558", kind: "supplier_account", vendor_id: "amarr" },
+    { id: "amarr-hero", name: "Amarr - Hero Garage Door", number: "1047294", kind: "supplier_account", vendor_id: "amarr" },
+    { id: "thd", name: "THD - ExpertUS", number: "General", kind: "supplier_account", vendor_id: "thd" },
+  ];
+  it("matches the printed number among supplier accounts only, never a category", () => {
+    assert.equal(matchSupplierAccount(all, "amarr", "992558", null)?.id, "amarr-pro");
+    assert.equal(matchSupplierAccount(all, "amarr", null, "Parts & Materials"), null);
+    assert.equal(matchSupplierAccount(all, null, null, "Tools & Equipment"), null);
+  });
+  it("prefers the vendor's own accounts and never name-matches another vendor's", () => {
+    assert.equal(matchSupplierAccount(all, "amarr", null, "Amarr - Hero Garage Door")?.id, "amarr-hero");
+    assert.equal(matchSupplierAccount(all, "thd", null, "Amarr - Hero Garage Door"), null);
+    assert.equal(matchSupplierAccount(all, "thd", "1047294", null)?.id, "amarr-hero");
+  });
+  it("defaults the category to Parts & Materials, Tools & Equipment only when read as tools", () => {
+    assert.equal(pickCategory(all, undefined)?.id, "parts");
+    assert.equal(pickCategory(all, "parts_materials")?.id, "parts");
+    assert.equal(pickCategory(all, "tools_equipment")?.id, "tools");
   });
 });
 

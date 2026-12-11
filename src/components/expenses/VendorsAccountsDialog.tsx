@@ -61,7 +61,10 @@ export function VendorsAccountsDialog({
         patch.email = row.email || null;
         patch.aliases = parseAliases(String(row.aliasesText ?? (row.aliases ?? []).join(", ")));
       } else {
-        patch.number = row.number || null;
+        const supplier = row.kind !== "category";
+        patch.kind = supplier ? "supplier_account" : "category";
+        patch.number = supplier ? row.number || null : null;
+        patch.vendor_id = supplier ? row.vendor_id || null : null;
       }
       if (row.id) {
         const { error } = await (supabase.from(table) as any).update(patch).eq("id", row.id);
@@ -109,16 +112,26 @@ export function VendorsAccountsDialog({
 
   const form = editing?.row;
   const isVendor = editing?.table === "vendors";
+  const isCategory = !isVendor && form?.kind === "category";
+  const categories = accounts.filter((a) => a.kind === "category");
+  const supplierAccounts = accounts.filter((a) => a.kind !== "category");
+  /** Supplier accounts grouped under their vendor; accounts without a vendor come last. */
+  const accountGroups = [
+    ...vendors.map((v) => ({ vendor: v as Row | null, rows: supplierAccounts.filter((a) => a.vendor_id === v.id) })),
+    { vendor: null as Row | null, rows: supplierAccounts.filter((a) => !a.vendor_id || !vendors.some((v) => v.id === a.vendor_id)) },
+  ].filter((g) => g.vendor || g.rows.length);
+  const newAccount = (vendorId: string | null) =>
+    setEditing({ table: "expense_accounts", row: { kind: "supplier_account", vendor_id: vendorId } });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl w-[calc(100vw-2rem)] max-h-[85vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Vendors &amp; categories</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Vendors, categories &amp; supplier accounts</DialogTitle></DialogHeader>
 
         {editing ? (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-medium">{form?.id ? "Edit" : "New"} {isVendor ? "vendor" : "category"}</p>
+              <p className="text-sm font-medium">{form?.id ? "Edit" : "New"} {isVendor ? "vendor" : isCategory ? "category" : "supplier account"}</p>
               <Button variant="ghost" size="icon" onClick={() => setEditing(null)}><X className="h-4 w-4" /></Button>
             </div>
             <div className="space-y-1.5"><Label>Name</Label>
@@ -133,9 +146,19 @@ export function VendorsAccountsDialog({
                 <div className="space-y-1.5"><Label>Email</Label>
                   <Input value={form?.email ?? ""} onChange={(e) => setEditing({ ...editing, row: { ...form, email: e.target.value } })} /></div>
               </div>
-            ) : (
-              <div className="space-y-1.5"><Label>Number</Label>
-                <Input value={form?.number ?? ""} onChange={(e) => setEditing({ ...editing, row: { ...form, number: e.target.value } })} /></div>
+            ) : isCategory ? null : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5"><Label>Vendor</Label>
+                  <Select value={form?.vendor_id ?? ""} onValueChange={(v) => setEditing({ ...editing, row: { ...form, vendor_id: v } })}>
+                    <SelectTrigger aria-label="Vendor"><SelectValue placeholder="Choose a vendor" /></SelectTrigger>
+                    <SelectContent>
+                      {vendors.map((v) => <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5"><Label>Account number</Label>
+                  <Input value={form?.number ?? ""} onChange={(e) => setEditing({ ...editing, row: { ...form, number: e.target.value } })} /></div>
+              </div>
             )}
             {isVendor && (
               <div className="space-y-1.5"><Label>Aliases</Label>
@@ -173,7 +196,7 @@ export function VendorsAccountsDialog({
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList>
               <TabsTrigger value="vendors">Vendors</TabsTrigger>
-              <TabsTrigger value="accounts">Categories</TabsTrigger>
+              <TabsTrigger value="accounts">Categories &amp; accounts</TabsTrigger>
             </TabsList>
 
             <TabsContent value="vendors" className="space-y-2">
@@ -201,29 +224,64 @@ export function VendorsAccountsDialog({
               </div>
             </TabsContent>
 
-            <TabsContent value="accounts" className="space-y-2">
-              <div className="flex justify-end">
-                <Button size="sm" onClick={() => setEditing({ table: "expense_accounts", row: {} })}><Plus className="h-4 w-4 mr-1" /> New category</Button>
-              </div>
-              <div className="overflow-x-auto">
-                <Table className="min-w-[520px]">
-                  <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Number</TableHead><TableHead>Notes</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
-                  <TableBody>
-                    {accounts.length === 0 ? (
-                      <TableRow><TableCell colSpan={4} className="text-center py-6 text-muted-foreground text-sm">No categories yet.</TableCell></TableRow>
-                    ) : accounts.map((a) => (
-                      <TableRow key={a.id} className="cursor-pointer" onClick={() => setEditing({ table: "expense_accounts", row: a })}>
-                        <TableCell className="font-medium">{a.name}</TableCell>
-                        <TableCell>{a.number || "—"}</TableCell>
-                        <TableCell className="text-muted-foreground max-w-[220px] truncate">{a.notes || "—"}</TableCell>
-                        <TableCell onClick={(e) => e.stopPropagation()}>
-                          <Button size="icon" variant="ghost" onClick={() => remove("expense_accounts", a.id)}><Trash2 className="h-4 w-4" /></Button>
-                        </TableCell>
-                      </TableRow>
+            <TabsContent value="accounts" className="space-y-5">
+              <section className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">Categories</h3>
+                  <Button size="sm" onClick={() => setEditing({ table: "expense_accounts", row: { kind: "category" } })}><Plus className="h-4 w-4 mr-1" /> New category</Button>
+                </div>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Notes</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
+                    <TableBody>
+                      {categories.length === 0 ? (
+                        <TableRow><TableCell colSpan={3} className="text-center py-6 text-muted-foreground text-sm">No categories yet.</TableCell></TableRow>
+                      ) : categories.map((a) => (
+                        <TableRow key={a.id} className="cursor-pointer" onClick={() => setEditing({ table: "expense_accounts", row: a })}>
+                          <TableCell className="font-medium">{a.name}</TableCell>
+                          <TableCell className="text-muted-foreground max-w-[220px] truncate">{a.notes || "—"}</TableCell>
+                          <TableCell onClick={(e) => e.stopPropagation()}>
+                            <Button size="icon" variant="ghost" aria-label={`Delete ${a.name}`} onClick={() => remove("expense_accounts", a.id)}><Trash2 className="h-4 w-4" /></Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </section>
+
+              <section className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">Supplier accounts</h3>
+                  <Button size="sm" onClick={() => newAccount(null)}><Plus className="h-4 w-4 mr-1" /> New account</Button>
+                </div>
+                {accountGroups.length === 0 && (
+                  <p className="text-center py-6 text-muted-foreground text-sm">No supplier accounts yet.</p>
+                )}
+                {accountGroups.map((g) => (
+                  <div key={g.vendor?.id ?? "none"} className="rounded-md border">
+                    <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-1.5">
+                      <span className="min-w-0 truncate text-sm font-medium">{g.vendor?.name ?? "No vendor"}</span>
+                      {g.vendor && (
+                        <Button size="sm" variant="ghost" className="h-7 shrink-0" onClick={() => newAccount(g.vendor?.id ?? null)}>
+                          <Plus className="h-3.5 w-3.5 mr-1" /> Add account
+                        </Button>
+                      )}
+                    </div>
+                    {g.rows.length === 0 ? (
+                      <p className="px-3 py-2 text-xs text-muted-foreground">No accounts with this vendor.</p>
+                    ) : g.rows.map((a) => (
+                      <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-1.5 text-sm cursor-pointer hover:bg-muted/30"
+                        onClick={() => setEditing({ table: "expense_accounts", row: a })}>
+                        <span className="min-w-0 truncate">{a.name}</span>
+                        <span className="text-muted-foreground">{a.number ? `#${a.number}` : "—"}</span>
+                        <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${a.name}`}
+                          onClick={(e) => { e.stopPropagation(); remove("expense_accounts", a.id); }}><Trash2 className="h-4 w-4" /></Button>
+                      </div>
                     ))}
-                  </TableBody>
-                </Table>
-              </div>
+                  </div>
+                ))}
+              </section>
             </TabsContent>
           </Tabs>
         )}

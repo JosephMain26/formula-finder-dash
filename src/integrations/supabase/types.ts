@@ -669,31 +669,45 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          kind: string
           name: string
           notes: string | null
           number: string | null
           updated_at: string
+          vendor_id: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
           id?: string
+          kind?: string
           name: string
           notes?: string | null
           number?: string | null
           updated_at?: string
+          vendor_id?: string | null
         }
         Update: {
           created_at?: string
           created_by?: string | null
           id?: string
+          kind?: string
           name?: string
           notes?: string | null
           number?: string | null
           updated_at?: string
+          vendor_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "expense_accounts_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       expense_attachments: {
         Row: {
@@ -787,6 +801,7 @@ export type Database = {
         Row: {
           account_id: string | null
           ai_raw: Json | null
+          category_id: string | null
           created_at: string
           created_by: string | null
           currency: string | null
@@ -811,6 +826,7 @@ export type Database = {
         Insert: {
           account_id?: string | null
           ai_raw?: Json | null
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           currency?: string | null
@@ -834,6 +850,7 @@ export type Database = {
         Update: {
           account_id?: string | null
           ai_raw?: Json | null
+          category_id?: string | null
           created_at?: string
           created_by?: string | null
           currency?: string | null
@@ -858,6 +875,13 @@ export type Database = {
           {
             foreignKeyName: "expenses_account_id_fkey"
             columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "expense_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_category_id_fkey"
+            columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "expense_accounts"
             referencedColumns: ["id"]

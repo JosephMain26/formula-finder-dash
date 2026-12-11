@@ -4,7 +4,17 @@
  */
 
 export interface VendorLike { id: string; name: string; aliases?: string[] | null }
-export interface AccountLike { id: string; name: string; number?: string | null }
+export interface AccountLike {
+  id: string;
+  name: string;
+  number?: string | null;
+  /** "category" (Parts & Materials, Fuel…) or "supplier_account" (our account with a vendor). */
+  kind?: string | null;
+  vendor_id?: string | null;
+}
+
+export const DEFAULT_CATEGORY = "Parts & Materials";
+export const TOOLS_CATEGORY = "Tools & Equipment";
 export interface ProductSkuLike { id: string; sku?: string | null }
 
 const DROP_WORDS = new Set(["inc", "llc", "co", "corp", "ltd", "company", "the"]);
@@ -79,6 +89,38 @@ export function matchAccount<T extends AccountLike>(
     accounts.find((a) => hint.includes(a.name.toLowerCase()) || a.name.toLowerCase().includes(hint)) ??
     null
   );
+}
+
+const isCategory = (a: AccountLike) => a.kind === "category";
+
+/**
+ * Supplier account for an invoice. Categories are never returned. The vendor's own
+ * accounts are tried first, then accounts not linked to any vendor; another vendor's
+ * account only matches on the printed account number.
+ */
+export function matchSupplierAccount<T extends AccountLike>(
+  accounts: T[],
+  vendorId: string | null | undefined,
+  printedNumber: string | number | null | undefined,
+  nameHint: string | null | undefined,
+): T | null {
+  const suppliers = accounts.filter((a) => !isCategory(a));
+  const own = vendorId ? suppliers.filter((a) => a.vendor_id === vendorId) : [];
+  const unlinked = suppliers.filter((a) => !a.vendor_id);
+  const others = suppliers.filter((a) => a.vendor_id && a.vendor_id !== vendorId);
+  return (
+    matchAccount(own, printedNumber, nameHint) ??
+    matchAccount(unlinked, printedNumber, nameHint) ??
+    matchAccount(others, printedNumber, null)
+  );
+}
+
+/** Category for an imported invoice: Parts & Materials unless the AI clearly read tools/equipment. */
+export function pickCategory<T extends AccountLike>(accounts: T[], aiCategory: string | null | undefined): T | null {
+  const categories = accounts.filter(isCategory);
+  const byName = (name: string) => categories.find((a) => a.name.trim().toLowerCase() === name.toLowerCase()) ?? null;
+  const fallback = byName(DEFAULT_CATEGORY);
+  return aiCategory === "tools_equipment" ? (byName(TOOLS_CATEGORY) ?? fallback) : fallback;
 }
 
 /** Product whose SKU equals the line's product number (case-insensitive, trimmed). */

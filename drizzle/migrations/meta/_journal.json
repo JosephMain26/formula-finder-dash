@@ -99,6 +99,13 @@
       "when": 1796962677232,
       "tag": "0013_product_cost_view_ignore_zero_and_returns",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796963124954,
+      "tag": "0014_split_expense_category_from_supplier_account",
+      "breakpoints": true
     }
   ]
 }

@@ -110,7 +110,7 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
     try {
       const { data, error } = await (supabase as any)
         .from("expense_line_items")
-        .select("id,quantity,unit_price,expenses!inner(id,invoice_date,invoice_number,created_at,vendors(name),expense_accounts(id,name,number))")
+        .select("id,quantity,unit_price,expenses!inner(id,invoice_date,invoice_number,created_at,vendors(name),expense_accounts!expenses_account_id_fkey(id,name,number))")
         .eq("product_id", productId)
         .limit(200);
       if (error) throw error;

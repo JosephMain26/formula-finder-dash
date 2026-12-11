@@ -1,5 +1,5 @@
 import {
-  accountLabel, collapseSwaps, findDuplicateOrder, matchAccount, matchProductBySku, matchVendor, pctChange,
+  accountLabel, collapseSwaps, findDuplicateOrder, matchProductBySku, matchSupplierAccount, matchVendor, pctChange, pickCategory,
   priceChanged,
 } from "./expenseMatch";
 import { queueAppEmail } from "./emailQueue.server";
@@ -45,7 +45,13 @@ const invoiceSchema = {
     suggested_account_hint: {
       type: "string",
       description:
-        "MUST match one of the provided existing account names exactly when possible; otherwise a short category like 'Fuel' or 'Parts & Materials'",
+        "The buyer's supplier account this invoice belongs to: MUST match one of the provided existing account names exactly when possible; otherwise omit",
+    },
+    expense_category: {
+      type: "string",
+      enum: ["parts_materials", "tools_equipment"],
+      description:
+        "tools_equipment ONLY when the purchase is clearly tools or equipment (drills, ladders, saws, meters…); parts_materials for everything else",
     },
     line_items: {
       type: "array",
@@ -98,9 +104,9 @@ export async function parseExpenseCore(
     );
   }
 
-  const { data: accounts } = await db.from("expense_accounts").select("id, name, number");
+  const { data: accounts } = await db.from("expense_accounts").select("id, name, number, kind, vendor_id");
   const accountList =
-    (accounts ?? []).map((a: any) => `${a.name}${a.number ? ` (account number ${a.number})` : ""}`).join(", ") ||
+    (accounts ?? []).filter((a: any) => a.kind !== "category").map((a: any) => `${a.name}${a.number ? ` (account number ${a.number})` : ""}`).join(", ") ||
     "none configured";
 
   const key = process.env["LOVABLE_API_KEY"];
@@ -122,7 +128,7 @@ export async function parseExpenseCore(
           content: [
             {
               type: "text",
-              text: `Extract fields from this invoice (${pages.length} page${pages.length === 1 ? "" : "s"}). Always return account_number when a customer / account / bill-to number is printed. Existing accounts (with their account numbers) to consider for suggested_account_hint: ${accountList}.`,
+              text: `Extract fields from this invoice (${pages.length} page${pages.length === 1 ? "" : "s"}). Always return account_number when a customer / account / bill-to number is printed. Existing supplier accounts (with their account numbers) to consider for suggested_account_hint: ${accountList}.`,
             },
             ...contentBlocks,
           ],
@@ -256,10 +262,13 @@ export async function parseExpenseCore(
     }
   }
 
-  // Account: the printed account number first, then the name hint.
-  const account = matchAccount((accounts as any[]) ?? [], parsed.account_number, parsed.suggested_account_hint);
+  // Supplier account: the printed account number first, then the name hint; never a category.
+  const account = matchSupplierAccount(
+    (accounts as any[]) ?? [], vendorId, parsed.account_number, parsed.suggested_account_hint,
+  );
   const accountId: string | null = account?.id ?? null;
   const accountName: string | null = account?.name ?? null;
+  const categoryId: string | null = pickCategory((accounts as any[]) ?? [], parsed.expense_category)?.id ?? null;
 
   const refNo = parsed.invoice_number || parsed.customer_po || null;
   const subject = [accountName, vendorName, refNo ? `#${refNo}` : null].filter(Boolean).join(" — ") || null;
@@ -269,6 +278,7 @@ export async function parseExpenseCore(
     .update({
       vendor_id: vendorId,
       account_id: accountId,
+      category_id: categoryId,
       invoice_number: parsed.invoice_number ?? null,
       customer_po: parsed.customer_po ?? null,
       subject,

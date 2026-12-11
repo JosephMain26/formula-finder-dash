@@ -41,6 +41,7 @@ function ExpensesPage() {
   const [uploading, setUploading] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [alerts, setAlerts] = useState<PriceAlert[]>([]);
@@ -74,11 +75,19 @@ function ExpensesPage() {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
+      if (categoryFilter === "none" ? !!r.category_id : categoryFilter !== "all" && r.category_id !== categoryFilter) return false;
       if (!q) return true;
-      return [r.subject, r.invoice_number, r.customer_po, r.vendors?.name, accountLabel(r.expense_accounts)]
+      return [r.subject, r.invoice_number, r.customer_po, r.vendors?.name, r.category?.name, accountLabel(r.expense_accounts)]
         .some((v) => (v || "").toLowerCase().includes(q));
     });
-  }, [rows, search, statusFilter]);
+  }, [rows, search, statusFilter, categoryFilter]);
+
+  /** Categories in use on the loaded expenses, for the filter. */
+  const categoryOptions = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const r of rows) if (r.category_id && r.category?.name) byId.set(r.category_id, r.category.name);
+    return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [rows]);
 
   const total = useMemo(() => filtered.reduce((s, r) => s + (Number(r.total) || 0), 0), [filtered]);
 
@@ -148,7 +157,7 @@ function ExpensesPage() {
                 )}
               </Button>
               <Button size="sm" variant="outline" onClick={() => setManageOpen(true)}>
-                <Settings2 className="h-4 w-4 mr-1" /> Vendors &amp; categories
+                <Settings2 className="h-4 w-4 mr-1" /> Vendors, categories &amp; accounts
               </Button>
               <Button size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
                 {uploading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Upload className="h-4 w-4 mr-1" />}
@@ -171,6 +180,14 @@ function ExpensesPage() {
                   <SelectItem value="attached">Attached</SelectItem>
                 </SelectContent>
               </Select>
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="sm:w-52" aria-label="Category filter"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All categories</SelectItem>
+                  {categoryOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                  <SelectItem value="none">No category</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {loading ? (
@@ -179,13 +196,14 @@ function ExpensesPage() {
               <p className="text-sm text-muted-foreground py-6 text-center">No expenses yet — upload an invoice to start.</p>
             ) : (
               <div className="overflow-x-auto">
-                <Table className="min-w-[720px]">
+                <Table className="min-w-[860px]">
                   <TableHeader>
                     <TableRow className="bg-muted/50">
                       <TableHead>Date</TableHead>
                       <TableHead>Vendor</TableHead>
                       <TableHead>Subject</TableHead>
                       <TableHead>Category</TableHead>
+                      <TableHead>Supplier account</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Total</TableHead>
                     </TableRow>
@@ -196,6 +214,7 @@ function ExpensesPage() {
                         <TableCell className="text-sm">{r.invoice_date || (r.created_at || "").slice(0, 10) || "—"}</TableCell>
                         <TableCell className="text-sm font-medium">{r.vendors?.name || "—"}</TableCell>
                         <TableCell className="text-sm">{r.subject || "—"}</TableCell>
+                        <TableCell className="text-sm">{r.category?.name || "—"}</TableCell>
                         <TableCell className="text-sm">{accountLabel(r.expense_accounts) || "—"}</TableCell>
                         <TableCell>
                           <Badge className={`${STATUS_TONE[r.status] || STATUS_TONE.draft} capitalize`}>{r.status}</Badge>

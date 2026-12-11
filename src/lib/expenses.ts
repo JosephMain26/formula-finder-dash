@@ -27,6 +27,8 @@ export interface ExpenseAccount {
   id: string;
   name: string;
   number?: string | null;
+  kind: "category" | "supplier_account";
+  vendor_id?: string | null;
 }
 
 export interface ExpenseLineItem {
@@ -52,7 +54,9 @@ export interface ExpenseAttachment {
 export interface Expense {
   id: string;
   vendor_id: string | null;
+  /** Supplier account (our account number with the vendor). Never a category. */
   account_id: string | null;
+  category_id: string | null;
   job_id: string | null;
   subject: string | null;
   invoice_number: string | null;
@@ -68,6 +72,7 @@ export interface Expense {
   created_at?: string;
   vendors?: { name: string } | null;
   expense_accounts?: { name: string; number?: string | null } | null;
+  category?: { name: string } | null;
 }
 
 const db = supabase as any;
@@ -82,13 +87,18 @@ export async function loadVendors(): Promise<Vendor[]> {
 }
 
 export async function loadExpenseAccounts(): Promise<ExpenseAccount[]> {
-  const { data, error } = await db.from("expense_accounts").select("id, name, number").order("name");
+  const { data, error } = await db.from("expense_accounts").select("id, name, number, kind, vendor_id").order("name");
   if (error) throw error;
   return (data as ExpenseAccount[]) || [];
 }
 
-export async function createExpenseAccount(name: string): Promise<ExpenseAccount> {
-  const { data, error } = await db.from("expense_accounts").insert({ name: name.trim() }).select("id, name, number").single();
+/** Adds a supplier account (name + account number) under a vendor. */
+export async function createSupplierAccount(vendorId: string | null, name: string, number: string): Promise<ExpenseAccount> {
+  const { data, error } = await db
+    .from("expense_accounts")
+    .insert({ name: name.trim(), number: number.trim() || null, kind: "supplier_account", vendor_id: vendorId })
+    .select("id, name, number, kind, vendor_id")
+    .single();
   if (error) throw error;
   return data as ExpenseAccount;
 }
@@ -102,7 +112,7 @@ export async function createVendor(name: string): Promise<Vendor> {
 export async function loadExpenses(): Promise<Expense[]> {
   const { data, error } = await db
     .from("expenses")
-    .select("*, vendors(name), expense_accounts(name, number)")
+    .select("*, vendors(name), expense_accounts!expenses_account_id_fkey(name, number), category:expense_accounts!expenses_category_id_fkey(name)")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return (data as Expense[]) || [];
@@ -114,7 +124,7 @@ export async function loadExpense(id: string): Promise<{
   pages: ExpenseAttachment[];
 }> {
   const [{ data: expense, error }, { data: items }, { data: pages }] = await Promise.all([
-    db.from("expenses").select("*, vendors(name), expense_accounts(name, number)").eq("id", id).single(),
+    db.from("expenses").select("*, vendors(name), expense_accounts!expenses_account_id_fkey(name, number), category:expense_accounts!expenses_category_id_fkey(name)").eq("id", id).single(),
     db.from("expense_line_items").select("*").eq("expense_id", id).order("position"),
     db.from("expense_attachments").select("*").eq("expense_id", id).order("position"),
   ]);
@@ -200,6 +210,7 @@ export async function mergeVendor(from: Vendor, into: Vendor): Promise<void> {
   const { error: moveErr } = await db.from("expenses").update({ vendor_id: into.id }).eq("vendor_id", from.id);
   if (moveErr) throw moveErr;
   await db.from("price_alerts").update({ vendor_id: into.id }).eq("vendor_id", from.id);
+  await db.from("expense_accounts").update({ vendor_id: into.id }).eq("vendor_id", from.id);
   const seen = new Set<string>([into.name.trim().toLowerCase()]);
   const aliases: string[] = [];
   for (const a of [...(into.aliases ?? []), from.name, ...(from.aliases ?? [])]) {

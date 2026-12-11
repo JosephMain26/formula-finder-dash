@@ -8,9 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Trash2, Plus, ChevronLeft, ChevronRight, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { DEFAULT_CATEGORY } from "@/lib/expenseMatch";
 import { parseExpense } from "@/lib/expenseAi.functions";
 import {
-  deleteExpense, loadExpense, loadExpenseAccounts, loadVendors, money, saveLineItems,
+  createSupplierAccount, deleteExpense, loadExpense, loadExpenseAccounts, loadVendors, money, saveLineItems,
   signedPageUrl, updateExpense,
   type Expense, type ExpenseAccount, type ExpenseAttachment, type ExpenseLineItem, type Vendor,
 } from "@/lib/expenses";
@@ -42,13 +43,17 @@ export function ExpenseDialog({ expenseId, open, onOpenChange, onChanged }: Prop
   const [pageIdx, setPageIdx] = useState(0);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [accounts, setAccounts] = useState<ExpenseAccount[]>([]);
+  const [newAccount, setNewAccount] = useState<{ name: string; number: string } | null>(null);
 
   async function refresh() {
     if (!expenseId) return;
     setLoading(true);
     try {
       const [res, v, a] = await Promise.all([loadExpense(expenseId), loadVendors(), loadExpenseAccounts()]);
-      setForm(res.expense);
+      // New expenses start under Parts & Materials.
+      const parts = a.find((x) => x.kind === "category" && x.name === DEFAULT_CATEGORY);
+      setForm({ ...res.expense, category_id: res.expense.category_id ?? parts?.id ?? null });
+      setNewAccount(null);
       setItems(res.items.length ? res.items : [emptyItem(0)]);
       setPages(res.pages);
       setVendors(v);
@@ -74,6 +79,39 @@ export function ExpenseDialog({ expenseId, open, onOpenChange, onChanged }: Prop
 
   function setField<K extends keyof Expense>(key: K, value: Expense[K]) {
     setForm((f) => (f ? { ...f, [key]: value } : f));
+  }
+
+  const categories = useMemo(() => accounts.filter((a) => a.kind === "category"), [accounts]);
+  /** Supplier accounts of the chosen vendor (plus the one already on the expense); all of them when no vendor is chosen. */
+  const supplierAccounts = useMemo(() => {
+    const vendorId = form?.vendor_id;
+    return accounts.filter(
+      (a) => a.kind === "supplier_account" && (!vendorId || a.vendor_id === vendorId || a.id === form?.account_id),
+    );
+  }, [accounts, form?.vendor_id, form?.account_id]);
+
+  function changeVendor(vendorId: string) {
+    setForm((f) => {
+      if (!f) return f;
+      const current = accounts.find((a) => a.id === f.account_id);
+      // An account that belongs to another vendor does not carry over.
+      const keep = !current?.vendor_id || current.vendor_id === vendorId;
+      return { ...f, vendor_id: vendorId, account_id: keep ? f.account_id : null };
+    });
+  }
+
+  async function addAccount() {
+    if (!newAccount || !form) return;
+    if (!newAccount.name.trim()) return void toast.error("Account name is required");
+    try {
+      const created = await createSupplierAccount(form.vendor_id || null, newAccount.name, newAccount.number);
+      setAccounts((list) => [...list, created].sort((x, y) => x.name.localeCompare(y.name)));
+      setField("account_id", created.id);
+      setNewAccount(null);
+      toast.success("Supplier account added");
+    } catch (e: any) {
+      toast.error(e?.message || "Could not add the account");
+    }
   }
 
   function setItem(idx: number, patch: Partial<ExpenseLineItem>) {
@@ -108,6 +146,7 @@ export function ExpenseDialog({ expenseId, open, onOpenChange, onChanged }: Prop
       await updateExpense(expenseId, {
         vendor_id: form.vendor_id || null,
         account_id: form.account_id || null,
+        category_id: form.category_id || null,
         subject: form.subject || null,
         invoice_number: form.invoice_number || null,
         customer_po: form.customer_po || null,
@@ -199,7 +238,7 @@ export function ExpenseDialog({ expenseId, open, onOpenChange, onChanged }: Prop
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <Label className="text-xs">Vendor</Label>
-                  <Select value={form.vendor_id || ""} onValueChange={(v) => setField("vendor_id", v)}>
+                  <Select value={form.vendor_id || ""} onValueChange={changeVendor}>
                     <SelectTrigger><SelectValue placeholder="Select vendor" /></SelectTrigger>
                     <SelectContent>
                       {vendors.map((v) => <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>)}
@@ -208,14 +247,48 @@ export function ExpenseDialog({ expenseId, open, onOpenChange, onChanged }: Prop
                 </div>
                 <div>
                   <Label className="text-xs">Category</Label>
-                  <Select value={form.account_id || ""} onValueChange={(v) => setField("account_id", v)}>
-                    <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
+                  <Select value={form.category_id || ""} onValueChange={(v) => setField("category_id", v)}>
+                    <SelectTrigger aria-label="Category"><SelectValue placeholder="Select category" /></SelectTrigger>
                     <SelectContent>
-                      {accounts.map((a) => (
-                        <SelectItem key={a.id} value={a.id}>{a.name}{a.number ? ` #${a.number}` : ""}</SelectItem>
-                      ))}
+                      {categories.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
+                </div>
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label className="text-xs">Supplier account</Label>
+                    {!newAccount && (
+                      <Button type="button" variant="link" size="sm" className="h-5 px-0 text-xs"
+                        onClick={() => setNewAccount({ name: "", number: "" })}>
+                        <Plus className="h-3 w-3 mr-0.5" /> Add account
+                      </Button>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <Select value={form.account_id || ""} onValueChange={(v) => setField("account_id", v)}>
+                      <SelectTrigger aria-label="Supplier account" className="min-w-0 flex-1">
+                        <SelectValue placeholder={supplierAccounts.length ? "Select supplier account" : "No accounts for this vendor yet"} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {supplierAccounts.map((a) => (
+                          <SelectItem key={a.id} value={a.id}>{a.name}{a.number ? ` #${a.number}` : ""}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {form.account_id && (
+                      <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setField("account_id", null)}>Clear</Button>
+                    )}
+                  </div>
+                  {newAccount && (
+                    <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_auto_auto] items-center">
+                      <Input placeholder="Account name" aria-label="New account name" value={newAccount.name}
+                        onChange={(e) => setNewAccount({ ...newAccount, name: e.target.value })} />
+                      <Input placeholder="Account number" aria-label="New account number" value={newAccount.number}
+                        onChange={(e) => setNewAccount({ ...newAccount, number: e.target.value })} />
+                      <Button type="button" size="sm" onClick={addAccount}>Add</Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setNewAccount(null)}>Cancel</Button>
+                    </div>
+                  )}
                 </div>
                 <div className="sm:col-span-2">
                   <Label className="text-xs">Subject</Label>
