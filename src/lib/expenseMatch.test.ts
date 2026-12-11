@@ -1,7 +1,8 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 import {
-  accountLabel, matchAccount, matchProductBySku, matchVendor, pctChange, priceChanged,
+  accountLabel, collapseSwaps, findDuplicateOrder, matchAccount, matchProductBySku, matchVendor, orderKey,
+  pctChange, priceChanged,
 } from "./expenseMatch";
 
 const vendors = [
@@ -60,5 +61,59 @@ describe("price change", () => {
     assert.equal(priceChanged(3.52, 3.54), true);
     assert.equal(priceChanged(3.52, 3.4), true);
     assert.equal(pctChange(4, 5), 25);
+  });
+});
+
+describe("duplicate orders", () => {
+  it("gives every document of one order the same key", () => {
+    assert.equal(orderKey("11674557 SO"), "11674557");
+    assert.equal(orderKey("11674557"), "11674557");
+    assert.equal(orderKey("11674557-00"), "11674557");
+    assert.equal(orderKey("A-123"), null);
+    assert.equal(orderKey(null), null);
+  });
+  const existing = [
+    { id: "ack", vendor_id: "amarr", invoice_number: "11674557 SO", total: 900, invoice_date: "2026-12-01" },
+    { id: "idn1", vendor_id: "idn", invoice_number: "11674557", total: 900, invoice_date: "2026-12-01" },
+    { id: "nonum", vendor_id: "amarr", invoice_number: null, total: 120.5, invoice_date: "2026-12-03" },
+  ];
+  it("finds the same order number at the same vendor only", () => {
+    assert.equal(findDuplicateOrder({ id: "new", vendor_id: "amarr", invoice_number: "11674557-00" }, existing)?.id, "ack");
+    assert.equal(findDuplicateOrder({ id: "new", vendor_id: "sdt", invoice_number: "11674557" }, existing), null);
+    assert.equal(findDuplicateOrder({ id: "ack", vendor_id: "amarr", invoice_number: "11674557" }, [existing[0]!]), null);
+  });
+  it("without an order number, needs the same non-zero total and invoice date", () => {
+    const doc = { id: "new", vendor_id: "amarr", invoice_number: null, total: 120.5, invoice_date: "2026-12-03" };
+    assert.equal(findDuplicateOrder(doc, existing)?.id, "nonum");
+    assert.equal(findDuplicateOrder({ ...doc, invoice_date: "2026-12-04" }, existing), null);
+    assert.equal(findDuplicateOrder({ ...doc, total: 0 }, [{ ...existing[2]!, total: 0 }]), null);
+    assert.equal(findDuplicateOrder({ ...doc, vendor_id: "idn" }, existing), null);
+  });
+});
+
+describe("warranty swaps", () => {
+  it("turns a returned + shipped pair into one $0 line", () => {
+    const out = collapseSwaps([
+      { product_number: "60592725", description: "Return bad opener case # 0045871", quantity: -1, unit_price: 259.59, line_total: -259.59 },
+      { product_number: "60592725", description: "Opener", quantity: 1, unit_price: 259.59, line_total: 259.59 },
+    ]);
+    assert.equal(out.length, 1);
+    assert.equal(out[0]?.quantity, 1);
+    assert.equal(out[0]?.unit_price, 0);
+    assert.equal(out[0]?.line_total, 0);
+    assert.equal(out[0]?.description, "Opener — warranty swap (returned defective, case #0045871)");
+  });
+  it("matches by description when there is no product number, and leaves other lines alone", () => {
+    const out = collapseSwaps([
+      { description: "Torsion spring", quantity: 2, unit_price: 40, line_total: 80 },
+      { description: "Logic board", quantity: 1, unit_price: 90, line_total: 90 },
+      { description: "DEFECTIVE logic board - returned", quantity: -1, unit_price: 90, line_total: -90 },
+      { description: "Credit", quantity: -1, unit_price: 10, line_total: -10 },
+    ]);
+    assert.deepEqual(out.map((l) => [l.description, l.quantity, l.line_total]), [
+      ["Torsion spring", 2, 80],
+      ["Logic board — warranty swap (returned defective)", 1, 0],
+      ["Credit", -1, -10],
+    ]);
   });
 });

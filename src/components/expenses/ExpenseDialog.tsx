@@ -84,7 +84,13 @@ export function ExpenseDialog({ expenseId, open, onOpenChange, onChanged }: Prop
     if (!expenseId) return;
     setParsing(true);
     try {
-      await parseExpense({ data: { expenseId } });
+      const res = await parseExpense({ data: { expenseId } });
+      if (res.duplicateOf) {
+        toast.info("Same order as an expense already on file — the document was added to it");
+        onChanged();
+        onOpenChange(false);
+        return;
+      }
       toast.success("Invoice read by AI");
       await refresh();
       onChanged();

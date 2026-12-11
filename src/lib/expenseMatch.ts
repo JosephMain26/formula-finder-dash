@@ -118,3 +118,114 @@ export function parseAliases(text: string): string[] {
   }
   return out;
 }
+
+/**
+ * Order number shared by every document of one order: the longest run of digits
+ * (leading zeros dropped), used only when it has 5+ digits.
+ * "11674557", "11674557 SO" and "11674557-00" all give "11674557".
+ */
+export function orderKey(invoiceNumber: string | null | undefined): string | null {
+  let best = "";
+  for (const run of String(invoiceNumber ?? "").match(/\d+/g) ?? []) {
+    const digits = run.replace(/^0+/, "");
+    if (digits.length > best.length) best = digits;
+  }
+  return best.length >= 5 ? best : null;
+}
+
+export interface OrderLike {
+  id: string;
+  vendor_id?: string | null;
+  invoice_number?: string | null;
+  total?: number | string | null;
+  invoice_date?: string | null;
+}
+
+/**
+ * Another expense for the same order: same vendor and same order number; without an
+ * order number, same vendor + same non-zero total + same invoice date. Never crosses vendors.
+ */
+export function findDuplicateOrder<T extends OrderLike>(doc: OrderLike, others: T[]): T | null {
+  if (!doc.vendor_id) return null;
+  const key = orderKey(doc.invoice_number);
+  const total = Number(doc.total);
+  for (const o of others) {
+    if (o.id === doc.id || o.vendor_id !== doc.vendor_id) continue;
+    if (key) {
+      if (orderKey(o.invoice_number) === key) return o;
+      continue;
+    }
+    if (
+      Number.isFinite(total) && total !== 0 && doc.invoice_date &&
+      o.invoice_date === doc.invoice_date && Math.abs(Number(o.total) - total) < 0.005
+    ) return o;
+  }
+  return null;
+}
+
+export interface SwapLine {
+  description?: string | null;
+  product_number?: string | null;
+  quantity?: number | null;
+  unit_price?: number | null;
+  line_total?: number | null;
+}
+
+const SWAP_WORDS = new Set(["return", "returned", "bad", "defective", "warranty", "replacement", "swap", "rma"]);
+
+function swapDescriptionKey(value: string | null | undefined): string {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(" ")
+    .filter((t) => t && !SWAP_WORDS.has(t))
+    .join(" ");
+}
+
+function signedQuantity(l: SwapLine): number {
+  const q = Number(l.quantity ?? 1);
+  return q > 0 && (Number(l.line_total) < 0 || Number(l.unit_price) < 0) ? -q : q;
+}
+
+function sameSwapProduct(a: SwapLine, b: SwapLine): boolean {
+  const pa = String(a.product_number ?? "").trim().toLowerCase();
+  const pb = String(b.product_number ?? "").trim().toLowerCase();
+  if (pa && pb) return pa === pb;
+  const da = swapDescriptionKey(a.description);
+  return da !== "" && da === swapDescriptionKey(b.description);
+}
+
+/**
+ * A warranty swap prints the same product twice: once returned (negative quantity) and
+ * once shipped (same positive quantity). Both become ONE $0 line, so it counts as one
+ * item received and never as a price.
+ */
+export function collapseSwaps<T extends SwapLine>(lines: T[]): T[] {
+  const out: (T | null)[] = [...lines];
+  for (let i = 0; i < out.length; i++) {
+    const neg = out[i];
+    if (!neg || !(signedQuantity(neg) < 0)) continue;
+    const j = out.findIndex(
+      (o, k) => k !== i && !!o && signedQuantity(o) === -signedQuantity(neg) && sameSwapProduct(neg, o),
+    );
+    const pos = j >= 0 ? out[j] : null;
+    if (!pos) continue;
+    const item =
+      String(pos.description ?? "").trim() || String(neg.description ?? "").trim() ||
+      String(pos.product_number ?? "").trim() || "Item";
+    const caseNo = `${neg.description ?? ""} ${pos.description ?? ""}`.match(
+      /\bcase\s*(?:no\.?|number)?\s*[#:]*\s*((?=[a-z0-9-]*\d)[a-z0-9-]{3,})/i,
+    )?.[1];
+    const merged = {
+      ...pos,
+      product_number: pos.product_number || neg.product_number || null,
+      quantity: 1,
+      unit_price: 0,
+      line_total: 0,
+      description: `${item} — warranty swap (returned defective${caseNo ? `, case #${caseNo}` : ""})`,
+    } as T;
+    out[Math.min(i, j)] = merged;
+    out[Math.max(i, j)] = null;
+  }
+  return out.filter((l): l is T => l !== null);
+}

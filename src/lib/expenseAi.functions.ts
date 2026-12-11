@@ -22,5 +22,5 @@ export const parseExpense = createServerFn({ method: "POST" })
       origin = undefined;
     }
     const result = await processExpense(context.supabase as any, data.expenseId, context.userId, origin);
-    return { ok: true as const, pageCount: result.pageCount, alertsCount: result.alertsCount };
+    return { ok: true as const, pageCount: result.pageCount, alertsCount: result.alertsCount, duplicateOf: result.duplicateOf };
   });

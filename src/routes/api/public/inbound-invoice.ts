@@ -7,6 +7,8 @@ import { z } from "zod";
  * POST JSON { message_id, from, subject, received_at, attachments: [{ filename, mime, data_base64 }] }
  * with header `x-inbound-secret` equal to the INBOUND_INVOICE_SECRET secret.
  * Each PDF/image attachment becomes one draft expense, is read with AI and checked for price changes.
+ * A document for an order already on file (same vendor + order number) is attached to that expense
+ * and answers ok:false, skipped:"duplicate_order", existing_expense_id.
  * Duplicates and emails without invoice attachments answer 200 with ok:false so the sender does not retry.
  */
 
@@ -116,6 +118,7 @@ export const Route = createFileRoute("/api/public/inbound-invoice")({
 
         const expenseIds: string[] = [];
         let alertsCount = 0;
+        let existingExpenseId: string | null = null;
         for (const att of todo) {
           const { data: created, error: insErr } = await admin
             .from("expenses")
@@ -151,13 +154,32 @@ export const Route = createFileRoute("/api/public/inbound-invoice")({
           try {
             const result = await processExpense(admin, expenseId, ownerId, origin);
             alertsCount += result.alertsCount;
+            if (result.duplicateOf) {
+              // Same order as an expense already on file: the file was added there, the draft is gone.
+              existingExpenseId = result.duplicateOf;
+              expenseIds.pop();
+            }
           } catch (e) {
             // Stays as a draft to review by hand.
             console.error("Inbound invoice: AI read failed", e instanceof Error ? e.message : e);
           }
         }
 
-        return Response.json({ ok: expenseIds.length > 0, expense_ids: expenseIds, alerts_count: alertsCount });
+        if (existingExpenseId && !expenseIds.length) {
+          return Response.json({
+            ok: false,
+            skipped: "duplicate_order",
+            existing_expense_id: existingExpenseId,
+            expense_ids: [],
+            alerts_count: alertsCount,
+          });
+        }
+        return Response.json({
+          ok: expenseIds.length > 0,
+          expense_ids: expenseIds,
+          alerts_count: alertsCount,
+          ...(existingExpenseId ? { existing_expense_id: existingExpenseId } : {}),
+        });
       },
     },
   },

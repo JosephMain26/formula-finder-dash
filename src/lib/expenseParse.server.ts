@@ -1,5 +1,6 @@
 import {
-  accountLabel, matchAccount, matchProductBySku, matchVendor, pctChange, priceChanged,
+  accountLabel, collapseSwaps, findDuplicateOrder, matchAccount, matchProductBySku, matchVendor, pctChange,
+  priceChanged,
 } from "./expenseMatch";
 import { queueAppEmail } from "./emailQueue.server";
 
@@ -16,7 +17,16 @@ const invoiceSchema = {
   properties: {
     vendor_name: { type: "string", description: "Name of the seller/vendor/store" },
     vendor_tax_id: { type: "string" },
-    invoice_number: { type: "string" },
+    doc_type: {
+      type: "string",
+      enum: ["invoice", "acknowledgment", "credit_memo", "other"],
+      description:
+        "invoice = a bill for goods or services; acknowledgment = order acknowledgment / order confirmation / sales order sent before the invoice; credit_memo = credit or return memo; other = anything else",
+    },
+    invoice_number: {
+      type: "string",
+      description: "Invoice number. On an order acknowledgment, the order / sales order number.",
+    },
     account_number: {
       type: "string",
       description:
@@ -53,19 +63,21 @@ const invoiceSchema = {
       },
     },
   },
-  required: ["vendor_name", "total"],
+  required: ["vendor_name", "total", "doc_type"],
   additionalProperties: false,
 } as const;
+
+const DOC_TYPES = ["invoice", "acknowledgment", "credit_memo", "other"];
 
 /** Reads every uploaded page of an expense and fills its fields + line items with AI. */
 export async function parseExpenseCore(
   db: any,
   expenseId: string,
   userId: string | null,
-): Promise<{ pageCount: number }> {
+): Promise<{ pageCount: number; duplicateOf: string | null; alertsFor: string | null }> {
   const { data: pages } = await db
     .from("expense_attachments")
-    .select("file_path, file_mime, position")
+    .select("id, file_path, file_mime, position")
     .eq("expense_id", expenseId)
     .order("position");
   if (!pages || !pages.length) throw new Error("No files on this expense");
@@ -103,7 +115,7 @@ export async function parseExpenseCore(
         {
           role: "system",
           content:
-            "You extract invoice/receipt fields as strict JSON. The user may provide multiple pages of the SAME invoice — treat them as one document, merging line items across pages and using totals from the final page. Numbers are unformatted (no currency symbols or thousand separators). Dates in YYYY-MM-DD. If a field is unknown, omit it. tax_rate is a percent (e.g. 8.25).",
+            "You extract invoice/receipt fields as strict JSON. The user may provide multiple pages of the SAME invoice — treat them as one document, merging line items across pages and using totals from the final page. Numbers are unformatted (no currency symbols or thousand separators). Dates in YYYY-MM-DD. Always set doc_type. Keep returned items as their own line with a negative quantity. If a field is unknown, omit it. tax_rate is a percent (e.g. 8.25).",
         },
         {
           role: "user",
@@ -137,6 +149,10 @@ export async function parseExpenseCore(
   const call = json.choices?.[0]?.message?.tool_calls?.[0];
   if (!call) throw new Error("AI returned no structured output");
   const parsed = JSON.parse(call.function.arguments);
+  const docType: string = DOC_TYPES.includes(parsed.doc_type) ? parsed.doc_type : "other";
+  parsed.doc_type = docType;
+  // A warranty swap (returned + shipped) counts as one $0 item.
+  const lineItems: any[] = collapseSwaps(Array.isArray(parsed.line_items) ? parsed.line_items : []);
 
   // Vendor: name or alias match (normalized), then "contains"; create only when nothing matches.
   let vendorId: string | null = null;
@@ -154,6 +170,89 @@ export async function parseExpenseCore(
         .select("id")
         .single();
       vendorId = newVendor?.id ?? null;
+    }
+  }
+
+  // Link each line to a saved product when its SKU equals the product number. Never creates products.
+  async function saveLines(targetId: string) {
+    if (!lineItems.length) return;
+    const { data: products } = await db.from("products").select("id, sku").not("sku", "is", null);
+    await db.from("expense_line_items").delete().eq("expense_id", targetId);
+    const rows = lineItems.map((li: any, i: number) => {
+      const productNumber = (li.product_number ?? "").toString().trim() || null;
+      return {
+        expense_id: targetId,
+        description: (li.description ?? "").trim() || null,
+        product_number: productNumber,
+        product_id: matchProductBySku((products as any[]) ?? [], productNumber)?.id ?? null,
+        quantity: li.quantity ?? 1,
+        unit_price: li.unit_price ?? null,
+        line_total: li.line_total ?? null,
+        position: i,
+      };
+    });
+    await db.from("expense_line_items").insert(rows);
+  }
+
+  // Same order already on file (e.g. an acknowledgment, then the invoice)? Keep ONE expense:
+  // move this file onto it and drop the new draft. Same vendor only.
+  const { data: self } = await db.from("expenses").select("status").eq("id", expenseId).maybeSingle();
+  if (vendorId && self?.status === "draft") {
+    const { data: others } = await db
+      .from("expenses")
+      .select("id, vendor_id, invoice_number, total, invoice_date, notes, ai_raw")
+      .eq("vendor_id", vendorId)
+      .neq("id", expenseId)
+      .order("created_at")
+      .limit(2000);
+    const existing: any = findDuplicateOrder(
+      {
+        id: expenseId,
+        vendor_id: vendorId,
+        invoice_number: parsed.invoice_number ?? null,
+        total: parsed.total ?? null,
+        invoice_date: parsed.invoice_date ?? null,
+      },
+      (others as any[]) ?? [],
+    );
+    if (existing) {
+      const { data: last } = await db
+        .from("expense_attachments")
+        .select("position")
+        .eq("expense_id", existing.id)
+        .order("position", { ascending: false })
+        .limit(1);
+      let position = Number(last?.[0]?.position ?? -1) + 1;
+      for (const p of pages) {
+        const { error } = await db
+          .from("expense_attachments")
+          .update({ expense_id: existing.id, position: position++ })
+          .eq("id", p.id);
+        if (error) throw new Error(error.message);
+      }
+
+      const label = docType === "other" ? "document" : docType.replace("_", " ");
+      const noteLine = `Also received ${label} on ${new Date().toISOString().slice(0, 10)}`;
+      const patch: Record<string, unknown> = { notes: [existing.notes, noteLine].filter(Boolean).join("\n") };
+      // Invoice wins over the acknowledgment it follows.
+      const invoiceWins = docType === "invoice" && existing.ai_raw?.doc_type === "acknowledgment";
+      if (invoiceWins) {
+        Object.assign(patch, {
+          invoice_number: parsed.invoice_number ?? existing.invoice_number ?? null,
+          invoice_date: parsed.invoice_date ?? existing.invoice_date ?? null,
+          subtotal: parsed.subtotal ?? null,
+          tax_rate: parsed.tax_rate ?? null,
+          tax_amount: parsed.tax_amount ?? null,
+          total: parsed.total ?? null,
+          ai_raw: parsed,
+        });
+      }
+      const { error: upErr } = await db.from("expenses").update(patch).eq("id", existing.id);
+      if (upErr) throw new Error(upErr.message);
+      if (invoiceWins) await saveLines(existing.id);
+
+      await db.from("expenses").delete().eq("id", expenseId);
+      return { pageCount: pages.length, duplicateOf: existing.id, alertsFor: invoiceWins ? existing.id : null };
     }
   }
 
@@ -183,27 +282,9 @@ export async function parseExpenseCore(
     })
     .eq("id", expenseId);
 
-  if (Array.isArray(parsed.line_items) && parsed.line_items.length) {
-    // Link each line to a saved product when its SKU equals the product number. Never creates products.
-    const { data: products } = await db.from("products").select("id, sku").not("sku", "is", null);
-    await db.from("expense_line_items").delete().eq("expense_id", expenseId);
-    const rows = parsed.line_items.map((li: any, i: number) => {
-      const productNumber = (li.product_number ?? "").toString().trim() || null;
-      return {
-        expense_id: expenseId,
-        description: (li.description ?? "").trim() || null,
-        product_number: productNumber,
-        product_id: matchProductBySku((products as any[]) ?? [], productNumber)?.id ?? null,
-        quantity: li.quantity ?? 1,
-        unit_price: li.unit_price ?? null,
-        line_total: li.line_total ?? null,
-        position: i,
-      };
-    });
-    if (rows.length) await db.from("expense_line_items").insert(rows);
-  }
+  await saveLines(expenseId);
 
-  return { pageCount: pages.length };
+  return { pageCount: pages.length, duplicateOf: null, alertsFor: expenseId };
 }
 
 export interface PriceAlertDetail {
@@ -248,7 +329,9 @@ export async function checkPriceAlerts(db: any, expenseId: string): Promise<Pric
     .select("id, product_id, unit_price")
     .eq("expense_id", expenseId)
     .not("product_id", "is", null)
-    .not("unit_price", "is", null)
+    // $0 lines (warranty swaps) and returns are not prices.
+    .gt("unit_price", 0)
+    .gt("quantity", 0)
     .order("position");
   const seen = new Set<string>();
   const lines = ((lineData as any[]) ?? []).filter((l) => {
@@ -266,7 +349,8 @@ export async function checkPriceAlerts(db: any, expenseId: string): Promise<Pric
       .select("product_id, unit_price, expenses!inner(id, account_id, invoice_date, created_at)")
       .in("product_id", productIds.slice(i, i + 20))
       .neq("expense_id", expenseId)
-      .not("unit_price", "is", null)
+      .gt("unit_price", 0)
+      .gt("quantity", 0)
       .limit(1000);
     for (const r of (data as any[]) ?? []) {
       const created = String(r.expenses.created_at ?? "");
@@ -412,15 +496,16 @@ export async function processExpense(
   expenseId: string,
   userId: string | null,
   appOrigin?: string,
-): Promise<{ pageCount: number; alertsCount: number }> {
-  const { pageCount } = await parseExpenseCore(db, expenseId, userId);
+): Promise<{ pageCount: number; alertsCount: number; duplicateOf: string | null }> {
+  const { pageCount, duplicateOf, alertsFor } = await parseExpenseCore(db, expenseId, userId);
   let alertsCount = 0;
+  if (!alertsFor) return { pageCount, alertsCount, duplicateOf };
   try {
-    const alerts = await checkPriceAlerts(db, expenseId);
+    const alerts = await checkPriceAlerts(db, alertsFor);
     alertsCount = alerts.length;
-    if (alerts.length) await emailPriceAlerts(expenseId, alerts, appOrigin);
+    if (alerts.length) await emailPriceAlerts(alertsFor, alerts, appOrigin);
   } catch (e) {
     console.error("Price alert check failed:", e);
   }
-  return { pageCount, alertsCount };
+  return { pageCount, alertsCount, duplicateOf };
 }

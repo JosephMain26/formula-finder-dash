@@ -89,8 +89,13 @@ function ExpensesPage() {
     try {
       const id = await createExpenseWithFiles(Array.from(files));
       toast.success("Uploaded — reading with AI…");
+      let openAfter = id;
       try {
         const res = await parseExpense({ data: { expenseId: id } });
+        if (res.duplicateOf) {
+          openAfter = res.duplicateOf;
+          toast.info("Same order as an expense already on file — the document was added to it");
+        }
         if (res.alertsCount > 0) {
           toast.warning(`${res.alertsCount} price change${res.alertsCount === 1 ? "" : "s"} on this invoice`);
           refreshAlerts();
@@ -99,7 +104,7 @@ function ExpensesPage() {
         toast.error(e?.message || "AI could not read it — fill the fields manually");
       }
       await refresh();
-      setOpenId(id);
+      setOpenId(openAfter);
     } catch (e: any) {
       toast.error(e?.message || "Upload failed");
     } finally {
