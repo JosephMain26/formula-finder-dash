@@ -30,6 +30,8 @@ type JobRow = { id: string; po_number: string | null; job_date: string | null; a
 export type SavedDocResult = {
   id: string;
   isNew: boolean;
+  /** The job the saved document is linked to, if any. */
+  jobId: string | null;
   unsavedItems: { name: string; description: string; unit_price: number }[];
 };
 
@@ -102,6 +104,17 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
             notes: initialDraft.notes || base.notes,
             tax_rate: initialDraft.tax_rate,
             discounts: initialDraft.discounts,
+            ...(initialDraft.issue_date ? { issue_date: initialDraft.issue_date } : {}),
+            ...(initialDraft.sender
+              ? {
+                  sender_profile_id: initialDraft.sender.id,
+                  sender_name: initialDraft.sender.name,
+                  sender_phone: initialDraft.sender.phone,
+                  sender_email: initialDraft.sender.email,
+                  sender_address: initialDraft.sender.address,
+                  sender_website: initialDraft.sender.website,
+                }
+              : {}),
           });
         } else {
           setForm(base);
@@ -252,7 +265,7 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
         .filter((i) => i.name && !existingNames.has(i.name.toLowerCase()));
       toast.success(`${activeKind === "estimate" ? "Estimate" : "Invoice"} saved`);
       setOpen(false);
-      onSaved({ id: savedId, isNew, unsavedItems });
+      onSaved({ id: savedId, isNew, jobId: toSave.job_id || null, unsavedItems });
     } catch (e: any) {
       toast.error(e?.message || "Failed to save");
     } finally {
@@ -269,6 +282,12 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
             {doc?.id ? "Edit" : "New"} {activeKind === "estimate" ? "estimate" : "invoice"} {form.doc_number && `· ${form.doc_number}`}
           </DialogTitle>
         </DialogHeader>
+
+        {!doc?.id && initialDraft?.fromJob && (
+          <p className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-foreground">
+            Filled from job — review before sending
+          </p>
+        )}
 
         <div className="rounded-md border p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">

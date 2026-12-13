@@ -22,9 +22,29 @@ import { SmartCreateBox, type SmartDraftResult } from "@/components/billing/Smar
 import { ShareDocumentDialog } from "@/components/billing/ShareDocumentDialog";
 import { createProduct, loadProducts, type Product } from "@/lib/products";
 import {
-  approveManually, convertToInvoice, deleteDocument, loadDocumentById, loadDocuments,
+  approveManually, convertToInvoice, deleteDocument, loadDocumentById, loadDocuments, loadItems,
   money, updateDocument, type BillingDoc, type DocKind,
 } from "@/lib/billing";
+import { JobDialog } from "@/components/AddJobDialog";
+import { docToJobPrefill } from "@/lib/jobDocLink";
+
+/** Documents where the user answered "Not now" to "Create a job for this …?". */
+const JOB_PROMPT_DISMISSED_KEY = "billing.jobPromptDismissed";
+function readDismissedJobPrompts(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(JOB_PROMPT_DISMISSED_KEY) || "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function dismissJobPrompt(id: string) {
+  try {
+    localStorage.setItem(JOB_PROMPT_DISMISSED_KEY, JSON.stringify([...readDismissedJobPrompts(), id].slice(-500)));
+  } catch {
+    /* storage unavailable: the prompt only appears right after the first save anyway */
+  }
+}
 
 export const Route = createFileRoute("/billing")({
   head: () => ({
@@ -92,9 +112,47 @@ function BillingPage() {
 
   useEffect(() => { refresh(); }, []);
 
+  // "Create a job for this estimate/invoice?" after the first save of a document with no job.
+  const [jobPrompt, setJobPrompt] = useState<{ res: SavedDocResult; doc: BillingDoc } | null>(null);
+  const [jobForm, setJobForm] = useState<{
+    res: SavedDocResult; docId: string; docNumber: string; prefill: ReturnType<typeof docToJobPrefill>; open: boolean;
+  } | null>(null);
+
   async function handleAfterSave(res?: SavedDocResult) {
     await refresh();
     if (!res) return;
+    if (res.isNew && !res.jobId && !readDismissedJobPrompts().includes(res.id)) {
+      const created = await loadDocumentById(res.id);
+      if (created) {
+        setJobPrompt({ res, doc: created });
+        return;
+      }
+    }
+    await continueAfterSave(res);
+  }
+
+  async function startJobFromDoc() {
+    if (!jobPrompt) return;
+    const { res, doc } = jobPrompt;
+    const items = await loadItems(res.id).catch(() => []);
+    setJobPrompt(null);
+    // Open the job form once the prompt has closed (two dialogs swapping at once can leave the page unclickable).
+    setTimeout(() => {
+      setJobForm({ res, docId: res.id, docNumber: doc.doc_number, prefill: docToJobPrefill(doc, items[0] ?? null), open: true });
+    }, 150);
+  }
+
+  async function linkJobToDoc(docId: string, docNumber: string, jobId: string) {
+    try {
+      await updateDocument(docId, { job_id: jobId });
+      toast.success(`Job created and linked to ${docNumber}`);
+    } catch (e: any) {
+      toast.error(e?.message || "The job was saved, but linking it to the document failed.");
+    }
+    refresh();
+  }
+
+  async function continueAfterSave(res: SavedDocResult) {
     if (res.isNew && res.unsavedItems.length > 0) {
       setSaveItemsPrompt({
         items: res.unsavedItems.map((i) => ({ ...i, sku: "", selected: true })),
@@ -380,6 +438,57 @@ function BillingPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog
+        open={!!jobPrompt}
+        onOpenChange={(v) => {
+          if (v || !jobPrompt) return;
+          const { res } = jobPrompt;
+          dismissJobPrompt(res.id);
+          setJobPrompt(null);
+          continueAfterSave(res);
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Create a job for this {jobPrompt?.doc.kind ?? "document"}?</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            {jobPrompt?.doc.doc_number} isn't linked to a job yet. The new job is filled in from it and stays linked, so deposits stay in sync.
+          </p>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (!jobPrompt) return;
+                const { res } = jobPrompt;
+                dismissJobPrompt(res.id);
+                setJobPrompt(null);
+                continueAfterSave(res);
+              }}
+            >
+              Not now
+            </Button>
+            <Button onClick={startJobFromDoc}>Create job</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {jobForm && (
+        <JobDialog
+          trigger={<span hidden />}
+          open={jobForm.open}
+          prefill={jobForm.prefill}
+          onJobSaved={() => {}}
+          onJobCreated={(jobId) => linkJobToDoc(jobForm.docId, jobForm.docNumber, jobId)}
+          onOpenChange={(v) => {
+            if (v || !jobForm.open) return;
+            // Stay mounted so the job form's own follow-up (new client popup) can still show.
+            setJobForm({ ...jobForm, open: false });
+            continueAfterSave(jobForm.res);
+          }}
+        />
+      )}
 
       <DocumentView doc={viewDoc} open={!!viewDoc} onOpenChange={(v) => !v && setViewDoc(null)} onUpdated={refresh} />
     </div>

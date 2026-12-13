@@ -76,9 +76,11 @@ interface JobDialogProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   prefill?: Partial<typeof emptyForm> & { _companyName?: string; _techName?: string };
+  /** Called with the new job's id right after a new job is saved (not on edits). */
+  onJobCreated?: (jobId: string) => void;
 }
 
-export function JobDialog({ onJobSaved, job, trigger, open: controlledOpen, onOpenChange, prefill }: JobDialogProps) {
+export function JobDialog({ onJobSaved, job, trigger, open: controlledOpen, onOpenChange, prefill, onJobCreated }: JobDialogProps) {
   const { can, displayName, isAdmin, isManager } = useAuth();
   const canAddForOthers = can("jobs.add_for_others");
   const canSeeMarketerPct = can("marketer.view_percentage");
@@ -208,7 +210,8 @@ export function JobDialog({ onJobSaved, job, trigger, open: controlledOpen, onOp
         setPayments([]);
         setUseManualPercentage(false);
         setUseManualMarketerPercentage(false);
-        setClientMode("skip");
+        // A prefilled client (e.g. job created from an estimate/invoice) stays linked on save.
+        setClientMode(prefill?.client_id ? "link" : "skip");
         // Resolve company by name from prefill if id not provided
         if (prefill?._companyName && !prefill.company_id) {
           supabase.from("companies").select("*").then(({ data }) => {
@@ -478,6 +481,7 @@ export function JobDialog({ onJobSaved, job, trigger, open: controlledOpen, onOp
 
     setLoading(false);
     if (!error) {
+      if (!isEdit && insertedJobId) onJobCreated?.(insertedJobId);
       if (insertedJobId) {
         try { await saveJobInstallations(insertedJobId, installations); } catch {}
         // Fire deterministic automations (no AI, no credits).

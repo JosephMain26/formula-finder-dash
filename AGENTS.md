@@ -13,3 +13,4 @@
 - Install `xlsx` from the official versioned SheetJS archive and retain its integrity in `bun.lock`; patched releases are not published to the npm registry.
 - Deposit amounts, paid state and balances on estimates/invoices come from `computeDeposit` / `depositSummary` in `src/lib/deposit.ts` (tested); a deposit on the linked job counts as paid, and `recordDeposit` in `src/lib/billing.ts` writes both the document and the job.
 - Documents store a snapshot of the sender company (`sender_*`), separate from the partner `companies` table; render it with `SenderHeader` and never read `sender_profiles` on the public sign page.
+- Job ↔ estimate/invoice mapping (job → document fields and line items, "total equals job price", document → new-job prefill) lives in the pure `src/lib/jobDocLink.ts` (tested); AI line suggestions (`draftJobLineItems`) always pass through `buildJobLines`, so catalog prices and the single-line fallback never depend on the model.

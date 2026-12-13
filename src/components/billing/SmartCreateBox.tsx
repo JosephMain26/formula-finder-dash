@@ -8,7 +8,7 @@ import { Sparkles, Check, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { parseBillingPrompt, type ParsedBillingDraft } from "@/lib/billingAi.functions";
 import { findMatchingProduct, type Product } from "@/lib/products";
-import { makeId, money, type BillingItem, type DiscountRule, type DocKind } from "@/lib/billing";
+import { makeId, money, type BillingItem, type DiscountRule, type DocKind, type SenderProfile } from "@/lib/billing";
 
 export type SmartDraftResult = {
   kind: DocKind;
@@ -23,6 +23,10 @@ export type SmartDraftResult = {
   items: BillingItem[];
   /** Line items that were NOT picked from saved products (offered to save after creation). */
   unsavedItems: { name: string; description: string; unit_price: number }[];
+  /** Set when the draft was filled from a job (see JobBillingLink). */
+  fromJob?: boolean;
+  issue_date?: string | null;
+  sender?: SenderProfile | null;
 };
 
 type ClientRef = { id: string; name: string; email: string | null; phone: string | null; address: string | null };
