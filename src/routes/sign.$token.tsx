@@ -165,7 +165,8 @@ function SignPage() {
                 <AddressMap address={doc.client_address} />
               </div>
             )}
-            <table className="w-full">
+            <div className="overflow-x-auto print:overflow-visible">
+<table className="w-full">
               <thead>
                 <tr className="border-b text-xs text-muted-foreground">
                   <th className="text-left py-1">Item</th>
@@ -195,6 +196,7 @@ function SignPage() {
                 ))}
               </tbody>
             </table>
+</div>
 
             <div className="ml-auto w-full sm:w-64 space-y-1">
               <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{money(totals.subtotal)}</span></div>

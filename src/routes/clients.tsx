@@ -14,7 +14,6 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Plus, Pencil, Trash2, ArrowLeft, ExternalLink, Building2, Phone, Mail, MapPin, StickyNote } from "lucide-react";
-import { MobileNav } from "@/components/MobileNav";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 import { JobDialog } from "@/components/AddJobDialog";
@@ -146,7 +145,6 @@ function ClientsPage() {
       <header className="border-b bg-card">
         <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-3 sm:py-5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-            <MobileNav className="lg:hidden" />
             <Link to="/" className="hidden lg:inline-flex">
               <Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button>
             </Link>

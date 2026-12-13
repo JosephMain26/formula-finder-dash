@@ -16,13 +16,17 @@ import { Route as BillingRouteImport } from './routes/billing'
 import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as CompaniesRouteImport } from './routes/companies'
 import { Route as DataboardRouteImport } from './routes/databoard'
+import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as DispatchRouteImport } from './routes/dispatch'
 import { Route as ExpensesRouteImport } from './routes/expenses'
 import { Route as InstallersRouteImport } from './routes/installers'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as TechniciansRouteImport } from './routes/technicians'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UploadRouteImport } from './routes/upload'
 import { Route as SignTokenRouteImport } from './routes/sign.$token'
 import { Route as ApiPublicInboundInvoiceRouteImport } from './routes/api/public/inbound-invoice'
@@ -67,6 +71,11 @@ const DataboardRoute = DataboardRouteImport.update({
   path: '/databoard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DeleteAccountRoute = DeleteAccountRouteImport.update({
+  id: '/delete-account',
+  path: '/delete-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DispatchRoute = DispatchRouteImport.update({
   id: '/dispatch',
   path: '/dispatch',
@@ -80,6 +89,11 @@ const ExpensesRoute = ExpensesRouteImport.update({
 const InstallersRoute = InstallersRouteImport.update({
   id: '/installers',
   path: '/installers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReportsRoute = ReportsRouteImport.update({
@@ -97,9 +111,19 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TechniciansRoute = TechniciansRouteImport.update({
   id: '/technicians',
   path: '/technicians',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UploadRoute = UploadRouteImport.update({
@@ -155,13 +179,17 @@ export interface FileRoutesByFullPath {
   '/clients': typeof ClientsRoute
   '/companies': typeof CompaniesRoute
   '/databoard': typeof DataboardRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/dispatch': typeof DispatchRoute
   '/expenses': typeof ExpensesRoute
   '/installers': typeof InstallersRoute
+  '/privacy': typeof PrivacyRoute
   '/reports': typeof ReportsRoute
   '/schedule': typeof ScheduleRoute
   '/settings': typeof SettingsRoute
+  '/support': typeof SupportRoute
   '/technicians': typeof TechniciansRoute
+  '/terms': typeof TermsRoute
   '/upload': typeof UploadRoute
   '/sign/$token': typeof SignTokenRoute
   '/api/public/inbound-invoice': typeof ApiPublicInboundInvoiceRoute
@@ -179,13 +207,17 @@ export interface FileRoutesByTo {
   '/clients': typeof ClientsRoute
   '/companies': typeof CompaniesRoute
   '/databoard': typeof DataboardRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/dispatch': typeof DispatchRoute
   '/expenses': typeof ExpensesRoute
   '/installers': typeof InstallersRoute
+  '/privacy': typeof PrivacyRoute
   '/reports': typeof ReportsRoute
   '/schedule': typeof ScheduleRoute
   '/settings': typeof SettingsRoute
+  '/support': typeof SupportRoute
   '/technicians': typeof TechniciansRoute
+  '/terms': typeof TermsRoute
   '/upload': typeof UploadRoute
   '/sign/$token': typeof SignTokenRoute
   '/api/public/inbound-invoice': typeof ApiPublicInboundInvoiceRoute
@@ -204,13 +236,17 @@ export interface FileRoutesById {
   '/clients': typeof ClientsRoute
   '/companies': typeof CompaniesRoute
   '/databoard': typeof DataboardRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/dispatch': typeof DispatchRoute
   '/expenses': typeof ExpensesRoute
   '/installers': typeof InstallersRoute
+  '/privacy': typeof PrivacyRoute
   '/reports': typeof ReportsRoute
   '/schedule': typeof ScheduleRoute
   '/settings': typeof SettingsRoute
+  '/support': typeof SupportRoute
   '/technicians': typeof TechniciansRoute
+  '/terms': typeof TermsRoute
   '/upload': typeof UploadRoute
   '/sign/$token': typeof SignTokenRoute
   '/api/public/inbound-invoice': typeof ApiPublicInboundInvoiceRoute
@@ -230,13 +266,17 @@ export interface FileRouteTypes {
     | '/clients'
     | '/companies'
     | '/databoard'
+    | '/delete-account'
     | '/dispatch'
     | '/expenses'
     | '/installers'
+    | '/privacy'
     | '/reports'
     | '/schedule'
     | '/settings'
+    | '/support'
     | '/technicians'
+    | '/terms'
     | '/upload'
     | '/sign/$token'
     | '/api/public/inbound-invoice'
@@ -254,13 +294,17 @@ export interface FileRouteTypes {
     | '/clients'
     | '/companies'
     | '/databoard'
+    | '/delete-account'
     | '/dispatch'
     | '/expenses'
     | '/installers'
+    | '/privacy'
     | '/reports'
     | '/schedule'
     | '/settings'
+    | '/support'
     | '/technicians'
+    | '/terms'
     | '/upload'
     | '/sign/$token'
     | '/api/public/inbound-invoice'
@@ -278,13 +322,17 @@ export interface FileRouteTypes {
     | '/clients'
     | '/companies'
     | '/databoard'
+    | '/delete-account'
     | '/dispatch'
     | '/expenses'
     | '/installers'
+    | '/privacy'
     | '/reports'
     | '/schedule'
     | '/settings'
+    | '/support'
     | '/technicians'
+    | '/terms'
     | '/upload'
     | '/sign/$token'
     | '/api/public/inbound-invoice'
@@ -303,13 +351,17 @@ export interface RootRouteChildren {
   ClientsRoute: typeof ClientsRoute
   CompaniesRoute: typeof CompaniesRoute
   DataboardRoute: typeof DataboardRoute
+  DeleteAccountRoute: typeof DeleteAccountRoute
   DispatchRoute: typeof DispatchRoute
   ExpensesRoute: typeof ExpensesRoute
   InstallersRoute: typeof InstallersRoute
+  PrivacyRoute: typeof PrivacyRoute
   ReportsRoute: typeof ReportsRoute
   ScheduleRoute: typeof ScheduleRoute
   SettingsRoute: typeof SettingsRoute
+  SupportRoute: typeof SupportRoute
   TechniciansRoute: typeof TechniciansRoute
+  TermsRoute: typeof TermsRoute
   UploadRoute: typeof UploadRoute
   SignTokenRoute: typeof SignTokenRoute
   ApiPublicInboundInvoiceRoute: typeof ApiPublicInboundInvoiceRoute
@@ -371,6 +423,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DataboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/delete-account': {
+      id: '/delete-account'
+      path: '/delete-account'
+      fullPath: '/delete-account'
+      preLoaderRoute: typeof DeleteAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dispatch': {
       id: '/dispatch'
       path: '/dispatch'
@@ -390,6 +449,13 @@ declare module '@tanstack/react-router' {
       path: '/installers'
       fullPath: '/installers'
       preLoaderRoute: typeof InstallersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reports': {
@@ -413,11 +479,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/technicians': {
       id: '/technicians'
       path: '/technicians'
       fullPath: '/technicians'
       preLoaderRoute: typeof TechniciansRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/upload': {
@@ -487,13 +567,17 @@ const rootRouteChildren: RootRouteChildren = {
   ClientsRoute: ClientsRoute,
   CompaniesRoute: CompaniesRoute,
   DataboardRoute: DataboardRoute,
+  DeleteAccountRoute: DeleteAccountRoute,
   DispatchRoute: DispatchRoute,
   ExpensesRoute: ExpensesRoute,
   InstallersRoute: InstallersRoute,
+  PrivacyRoute: PrivacyRoute,
   ReportsRoute: ReportsRoute,
   ScheduleRoute: ScheduleRoute,
   SettingsRoute: SettingsRoute,
+  SupportRoute: SupportRoute,
   TechniciansRoute: TechniciansRoute,
+  TermsRoute: TermsRoute,
   UploadRoute: UploadRoute,
   SignTokenRoute: SignTokenRoute,
   ApiPublicInboundInvoiceRoute: ApiPublicInboundInvoiceRoute,

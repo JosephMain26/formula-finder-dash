@@ -19,7 +19,6 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Tables } from "@/integrations/supabase/types";
 import { useAuth } from "@/lib/auth-context";
-import { MobileNav } from "@/components/MobileNav";
 import { AlertsBell } from "@/components/AlertsBell";
 import { QuoteCards, QuotesPanel, type QuotesMode } from "@/components/QuotesPanel";
 import { loadUserPrefs, saveUserPrefs, getPref } from "@/lib/userPrefs";
@@ -234,7 +233,6 @@ function Dashboard() {
       <header className="border-b bg-card">
         <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <MobileNav className="lg:hidden" />
             <div className="min-w-0">
               <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight truncate">
                 {greeting}{displayName ? `, ${displayName}` : ""} <span aria-hidden>👋</span>

@@ -7,7 +7,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, Bell, Upload, Loader2, Receipt, Settings2 } from "lucide-react";
-import { MobileNav } from "@/components/MobileNav";
 import { toast } from "sonner";
 import { ExpenseDialog } from "@/components/expenses/ExpenseDialog";
 import { VendorsAccountsDialog } from "@/components/expenses/VendorsAccountsDialog";
@@ -126,7 +125,6 @@ function ExpensesPage() {
     <div className="min-h-screen bg-background">
       <header className="border-b">
         <div className="container mx-auto px-4 py-3 flex items-center gap-2">
-          <MobileNav className="lg:hidden" />
           <Link to="/" className="hidden lg:inline-flex">
             <Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4 mr-1" /> Dashboard</Button>
           </Link>

@@ -3,6 +3,9 @@ import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/r
 import { AuthProvider } from "@/lib/auth-context";
 import { AuthGate } from "@/components/AuthGate";
 import { Toaster } from "@/components/ui/sonner";
+import { useEffect } from "react";
+import { BottomNav, useShowBottomNav } from "@/components/BottomNav";
+import { setupServiceWorker } from "@/lib/pwa";
 
 import appCss from "../styles.css?url";
 
@@ -34,7 +37,12 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "theme-color", content: "#0072d5" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+      { name: "apple-mobile-web-app-title", content: "ExpertUS" },
       { title: "Leadz | Real time crm for service field jobs" },
       { name: "description", content: "Track and manage service jobs with real-time calculations" },
       { name: "author", content: "Lovable" },
@@ -53,6 +61,9 @@ export const Route = createRootRoute({
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", type: "image/png", href: "/favicon.png" },
+      { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -74,12 +85,26 @@ function RootShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function AppFrame() {
+  const hasBottomNav = useShowBottomNav();
+  return (
+    // Below lg the fixed bottom bar would cover the end of the page, so leave room for it.
+    <div className={hasBottomNav ? "pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0 print:pb-0" : undefined}>
+      <Outlet />
+      <MessagesDock />
+      <BottomNav />
+    </div>
+  );
+}
+
 function RootComponent() {
+  useEffect(() => {
+    void setupServiceWorker();
+  }, []);
   return (
     <AuthProvider>
       <AuthGate>
-        <Outlet />
-        <MessagesDock />
+        <AppFrame />
       </AuthGate>
       <Toaster />
     </AuthProvider>

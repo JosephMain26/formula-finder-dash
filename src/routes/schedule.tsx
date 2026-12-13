@@ -16,7 +16,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Bell, BellOff, ArrowLeft, Clock, Pencil, Trash2, Plus } from "lucide-react";
-import { MobileNav } from "@/components/MobileNav";
 import { RescheduleDialog } from "@/components/schedule/RescheduleDialog";
 import { JobDialog } from "@/components/AddJobDialog";
 import { useAuth } from "@/lib/auth-context";
@@ -142,7 +141,6 @@ function SchedulePage() {
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
         <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-3 sm:py-4 flex items-center gap-2">
-          <MobileNav className="lg:hidden" />
           <Link to="/" className="hidden lg:inline-flex">
             <Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4 mr-1" /> Dashboard</Button>
           </Link>

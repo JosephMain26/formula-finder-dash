@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -164,6 +164,13 @@ function AuthPage() {
           <Button variant="outline" className="w-full" onClick={handleGoogle} disabled={busy}>
             Continue with Google
           </Button>
+
+          <p className="mt-4 text-center text-xs text-muted-foreground">
+            By continuing you agree to our{" "}
+            <Link to="/terms" className="underline underline-offset-4 hover:text-foreground">Terms</Link> and{" "}
+            <Link to="/privacy" className="underline underline-offset-4 hover:text-foreground">Privacy Policy</Link>.{" "}
+            <Link to="/support" className="underline underline-offset-4 hover:text-foreground">Support</Link>
+          </p>
         </CardContent>
       </Card>
     </div>

@@ -22,7 +22,7 @@ import { UsersManager } from "@/components/UsersManager";
 import { AIRuleBuilder } from "@/components/settings/AIRuleBuilder";
 import { AutomationCenter } from "@/components/settings/AutomationCenter";
 import { MyProfileCard } from "@/components/MyProfileCard";
-import { MobileNav } from "@/components/MobileNav";
+import { DeleteAccountCard } from "@/components/DeleteAccountCard";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { useNavigate } from "@tanstack/react-router";
@@ -217,7 +217,6 @@ function SettingsPage() {
       <header className="border-b bg-card">
         <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-3 sm:py-5 flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <MobileNav className="lg:hidden" />
             <Link to="/" className="hidden lg:inline-flex">
               <Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button>
             </Link>
@@ -296,6 +295,14 @@ function SettingsPage() {
           {/* MY PROFILE */}
           <TabsContent value="profile" className="mt-4">
             <MyProfileCard />
+            <div className="mt-4 space-y-3">
+              <DeleteAccountCard />
+              <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
+                <Link to="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">Privacy Policy</Link>
+                <Link to="/terms" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">Terms of Use</Link>
+                <Link to="/support" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">Support</Link>
+              </p>
+            </div>
           </TabsContent>
 
           {/* JOB FORM & STATUSES */}

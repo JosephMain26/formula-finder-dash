@@ -160,7 +160,8 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
 
           <AddressMap address={doc.client_address} />
 
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto print:overflow-visible">
+<table className="w-full text-sm">
             <thead>
               <tr className="border-b text-xs text-muted-foreground">
                 <th className="text-left py-1">Item</th>
@@ -190,6 +191,7 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
               ))}
             </tbody>
           </table>
+</div>
 
           <div className="ml-auto w-full sm:w-64 space-y-1">
             <div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{money(totals.subtotal)}</span></div>

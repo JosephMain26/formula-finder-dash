@@ -9,7 +9,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Pencil, Trash2, ArrowLeft } from "lucide-react";
-import { MobileNav } from "@/components/MobileNav";
 import { toast } from "sonner";
 import { W9Field } from "@/components/W9Field";
 import { useW9Review, W9ReviewLayout, W9DetailsFields } from "@/components/W9Review";
@@ -66,7 +65,6 @@ function InstallersPage() {
       <header className="border-b bg-card">
         <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-3 sm:py-5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-            <MobileNav className="lg:hidden" />
             <Link to="/" className="hidden lg:inline-flex">
               <Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button>
             </Link>

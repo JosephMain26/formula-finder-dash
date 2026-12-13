@@ -12,7 +12,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ArrowLeft, FileDown, GripVertical, Save, Plus, Trash2, Pencil, Clock } from "lucide-react";
-import { MobileNav } from "@/components/MobileNav";
 import { DatePickerField } from "@/components/DatePickerField";
 import { formatLocalDate } from "@/lib/utils";
 import { toast } from "sonner";
@@ -305,7 +304,6 @@ function ReportsPage() {
     <div className="min-h-screen bg-background">
       <header className="border-b">
         <div className="container mx-auto px-4 py-4 flex items-center gap-3">
-          <MobileNav className="md:hidden" />
           <Button variant="ghost" size="icon" asChild className="hidden md:inline-flex">
             <Link to="/"><ArrowLeft className="h-5 w-5" /></Link>
           </Button>

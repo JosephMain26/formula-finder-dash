@@ -10,7 +10,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, Plus, Pencil, Trash2, Eye, CheckCircle2, FileUp, Share2, Package, FileText, Receipt, FolderTree } from "lucide-react";
-import { MobileNav } from "@/components/MobileNav";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/integrations/supabase/client";
@@ -342,7 +341,6 @@ function BillingPage() {
     <div className="min-h-screen bg-background">
       <header className="border-b">
         <div className="container mx-auto px-4 py-3 flex items-center gap-2">
-          <MobileNav className="lg:hidden" />
           <Link to="/" className="hidden lg:inline-flex">
             <Button variant="ghost" size="sm"><ArrowLeft className="h-4 w-4 mr-1" /> Dashboard</Button>
           </Link>

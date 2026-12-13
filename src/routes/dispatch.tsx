@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, Send, Sparkles, Plus, Loader2, Phone } from "lucide-react";
-import { MobileNav } from "@/components/MobileNav";
 import { toast } from "sonner";
 import { sendDispatch, agentDraft } from "@/lib/dispatch.functions";
 import { getMessagingReady } from "@/lib/messaging.functions";
@@ -118,7 +117,6 @@ function DispatchPage() {
   return (
     <div className="min-h-screen bg-background">
       <header className="flex items-center gap-2 border-b px-4 py-3">
-        <MobileNav />
         <Link to="/"><Button variant="ghost" size="icon" aria-label="Back"><ArrowLeft className="h-4 w-4" /></Button></Link>
         <h1 className="text-lg font-semibold">Messages</h1>
         {phoneReady === false && (
@@ -127,7 +125,7 @@ function DispatchPage() {
           </Link>
         )}
       </header>
-      <div className="grid md:grid-cols-[300px_1fr] h-[calc(100vh-57px)]">
+      <div className="grid md:grid-cols-[300px_1fr] h-[calc(100dvh_-_57px_-_3.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] lg:h-[calc(100vh-57px)]">
         <aside className={`border-r flex flex-col ${active ? "hidden md:flex" : "flex"}`}>
           <div className="p-3 space-y-2 border-b">
             <Select value={filter} onValueChange={setFilter}>

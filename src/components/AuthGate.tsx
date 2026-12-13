@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth-context";
 
 // Routes that don't require authentication
-const PUBLIC_PATHS = ["/auth", "/upload"];
+const PUBLIC_PATHS = ["/auth", "/upload", "/sign", "/privacy", "/terms", "/support", "/delete-account"];
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();

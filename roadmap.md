@@ -15,3 +15,10 @@
 - [x] Sender company profiles with per-document snapshot.
 - [x] Map of the job address on the document and share page.
 - [x] Deposits: request, record, sync with the linked job, carry to invoice.
+
+# Phones, tablets and app stores
+- [x] Bottom menu below desktop width, phone-friendly windows, safe areas.
+- [x] Installable app: icons, install details, offline page.
+- [x] Delete my account, plus public Privacy, Terms, Support and Delete-account pages.
+- [ ] Waiting on user: public contact email for the Support/Privacy/Terms pages (set in `src/lib/legal.ts`).
+- [ ] Waiting on user: how the store app should relate to this web app (native wrapper, camera, push, haptics, store checklist not started).
