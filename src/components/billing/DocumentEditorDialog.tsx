@@ -13,10 +13,12 @@ import { Switch } from "@/components/ui/switch";
 import { Plus, Trash2, BookmarkPlus, UserPlus, X, ChevronsUpDown } from "lucide-react";
 import { computeDeposit, type DepositType } from "@/lib/deposit";
 import { ProductPhotoThumb } from "./ProductPhotoThumb";
-import { loadProductCategories, loadProducts, categoryLabel, createProduct, type Product, type ProductCategory } from "@/lib/products";
+import { loadProductCategories, loadProducts, createProduct, type Product, type ProductCategory } from "@/lib/products";
 import { JobPhotosField } from "@/components/JobPhotosField";
 import { loadBillingTemplates, type BillingTemplate } from "@/lib/settings";
 import { toast } from "sonner";
+import { ProductPicker } from "./ProductPicker";
+import { addOrIncrement, recentProducts } from "@/lib/productSearch";
 import type { SmartDraftResult } from "./SmartCreateBox";
 import {
   computeTotals, docDiscountAmounts, emptyItem, itemNet, loadItems, makeId, money,
@@ -63,6 +65,8 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
   const [products, setProducts] = useState<Product[]>([]);
   const [cats, setCats] = useState<ProductCategory[]>([]);
   const [catFilter, setCatFilter] = useState<string>("all");
+  const [recentNames, setRecentNames] = useState<string[]>([]);
+  const recent = useMemo(() => recentProducts(recentNames, products), [recentNames, products]);
   const [addingClient, setAddingClient] = useState(false);
   const [newClient, setNewClient] = useState({ name: "", phone: "", email: "", address: "" });
   const [creatingClient, setCreatingClient] = useState(false);
@@ -82,6 +86,9 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
       .then(({ data }: any) => setJobs((data as JobRow[]) || []));
 
     loadProducts().then(setProducts);
+    (supabase as any).from("billing_items").select("item_name").not("item_name", "is", null)
+      .order("created_at", { ascending: false }).limit(200)
+      .then(({ data }: any) => setRecentNames(((data as { item_name: string | null }[]) || []).map((r) => r.item_name || "")));
     loadProductCategories().then(setCats);
     loadBillingTemplates().then(setTemplates);
     if (doc?.id) {
@@ -151,22 +158,24 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
   }
 
-  function addFromCatalog(id: string) {
-    const p = products.find((x) => x.id === id);
-    if (!p) return;
+  /** Add a line by name, or +1 qty when a line with that name is already there. Blank starter lines are dropped. */
+  function addLine(name: string, fields: Partial<BillingItem>) {
     setItems((prev) => {
       const base = prev.filter((i) => i.name.trim() || i.description.trim() || Number(i.unit_price));
-      return [
-        ...base,
-        {
-          ...emptyItem(base.length),
-          name: p.name,
-          description: p.description || "",
-          unit_price: Number(p.unit_price) || 0,
-          photo_path: p.photo_path || null,
-        },
-      ];
+      return addOrIncrement(base, name, (i) => ({ ...emptyItem(i), name, ...fields }));
     });
+  }
+
+  function addFromCatalog(p: Product) {
+    addLine(p.name, {
+      description: p.description || "",
+      unit_price: Number(p.unit_price) || 0,
+      photo_path: p.photo_path || null,
+    });
+  }
+
+  function addCustomLine(text: string) {
+    addLine(text, {});
   }
 
   async function saveItemToCatalog(it: BillingItem) {
@@ -429,28 +438,15 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
           <div className="flex items-center justify-between mb-2">
             <Label className="text-sm font-medium">Line items</Label>
             <div className="flex flex-wrap items-center gap-2">
-              <Select value={catFilter} onValueChange={setCatFilter}>
-                <SelectTrigger className="h-8 w-[170px] text-xs"><SelectValue placeholder="Category" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All categories</SelectItem>
-                  {cats.map((c) => <SelectItem key={c.id} value={c.id}>{categoryLabel(c, cats)}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value="" onValueChange={addFromCatalog}>
-                <SelectTrigger className="h-8 w-[190px] text-xs"><SelectValue placeholder="Add from catalog" /></SelectTrigger>
-                <SelectContent>
-                  {products
-                    .filter((p) => p.active && (catFilter === "all" || p.category_id === catFilter))
-                    .map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}{p.sku ? ` (${p.sku})` : ""} · {money(Number(p.unit_price) || 0)}
-                      </SelectItem>
-                    ))}
-                  {products.filter((p) => p.active && (catFilter === "all" || p.category_id === catFilter)).length === 0 && (
-                    <SelectItem value="__empty__" disabled>No products in catalog</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
+              <ProductPicker
+                products={products}
+                cats={cats}
+                recent={recent}
+                category={catFilter}
+                onCategoryChange={setCatFilter}
+                onAdd={addFromCatalog}
+                onAddCustom={addCustomLine}
+              />
               <Button type="button" variant="outline" size="sm" onClick={() => setItems((p) => [...p, emptyItem(p.length)])}>
                 <Plus className="h-3.5 w-3.5 mr-1" /> One-time item
               </Button>
