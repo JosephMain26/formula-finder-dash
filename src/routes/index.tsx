@@ -10,6 +10,7 @@ import { ColumnToggle, useColumnVisibility } from "@/components/ColumnToggle";
 import { ExportReportDialog } from "@/components/ExportReportDialog";
 import { BulkEditBar } from "@/components/BulkEditBar";
 import { ParseMessageDialog } from "@/components/ParseMessageDialog";
+import { JOBS_CHANGED_EVENT } from "@/lib/appEvents";
 
 import { DateRangePresets, type DateRange } from "@/components/DateRangePresets";
 import { AnalyticsPanel } from "@/components/AnalyticsPanel";
@@ -159,6 +160,11 @@ function Dashboard() {
   }
 
   useEffect(() => { fetchJobs(); }, []);
+  useEffect(() => {
+    const onChanged = () => { void fetchJobs(); };
+    window.addEventListener(JOBS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(JOBS_CHANGED_EVENT, onChanged);
+  }, []);
 
   const uniqueValues = useMemo(() => {
     const get = (key: keyof Job) => [...new Set(jobs.map(j => j[key]).filter(Boolean) as string[])].sort();

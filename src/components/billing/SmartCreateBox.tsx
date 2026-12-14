@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, Check, Plus } from "lucide-react";
+import { ClipboardPaste, Sparkles, Check, Plus } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { readClipboardText } from "@/lib/clipboard";
 import { toast } from "sonner";
 import { parseBillingPrompt, type ParsedBillingDraft } from "@/lib/billingAi.functions";
 import { findMatchingProduct, type Product } from "@/lib/products";
@@ -46,7 +48,34 @@ interface Props {
   onDraftReady: (draft: SmartDraftResult) => void;
 }
 
+/** Height and top of the area above the on-screen keyboard, so the sheet's button stays visible while typing. */
+function useVisibleViewport(active: boolean) {
+  const [box, setBox] = useState<{ height: number; top: number } | null>(null);
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!active || !vv) { setBox(null); return; }
+    const update = () => setBox({ height: vv.height, top: vv.offsetTop });
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, [active]);
+  return box;
+}
+
 export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const viewport = useVisibleViewport(sheetOpen);
+
+  async function pasteFromClipboard() {
+    const t = await readClipboardText();
+    if (t.trim()) setPrompt((prev) => (prev.trim() ? `${prev.trimEnd()}\n${t}` : t));
+    else toast.error("Couldn't read the clipboard. Press and hold the box, then choose Paste.");
+  }
+
   const runParse = useServerFn(parseBillingPrompt);
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
@@ -135,6 +164,7 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
         }
       });
 
+      setSheetOpen(false);
       if (found.length > 0) {
         setPendingDraft(draft);
         setMatches(found);
@@ -151,9 +181,51 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
   return (
     <Card className="border-primary/20 bg-card">
       <CardContent className="p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row gap-2">
+        {/* Phones/tablets: one line that opens a full-screen writing sheet. */}
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          disabled={busy}
+          className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-background px-3 text-left text-base text-muted-foreground lg:hidden"
+        >
+          <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+          <span className="min-w-0 truncate">{busy ? "Building…" : prompt.trim() || "Create with AI…"}</span>
+        </button>
+
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+          <SheetContent
+            side="bottom"
+            className="bottom-auto top-0 flex h-dvh flex-col gap-3 border-t-0 p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
+            style={viewport ? { height: viewport.height, top: viewport.top } : undefined}
+          >
+            <div className="pr-8">
+              <SheetTitle className="text-base">Create with AI</SheetTitle>
+              <SheetDescription className="text-xs">
+                Describe the estimate or invoice: client, items, prices, discounts.
+              </SheetDescription>
+            </div>
+            <Textarea
+              autoFocus
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder='e.g. "Estimate for John Smith, 2 torsion springs and 1 hour labor $120, 10% off"'
+              className="min-h-48 flex-1 resize-none text-base leading-6"
+            />
+            <div className="flex shrink-0 flex-col gap-2">
+              <Button type="button" variant="outline" className="h-11" onClick={pasteFromClipboard} disabled={busy}>
+                <ClipboardPaste className="h-4 w-4 mr-1.5" /> Paste
+              </Button>
+              <Button type="button" className="h-12 text-base" onClick={handleGenerate} disabled={busy}>
+                <Sparkles className="h-5 w-5 mr-2" />
+                {busy ? "Building…" : "Create with AI"}
+              </Button>
+            </div>
+          </SheetContent>
+        </Sheet>
+
+        <div className="hidden lg:flex flex-row gap-2">
           <Textarea
-            rows={2}
+            rows={4}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => {
@@ -162,7 +234,7 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
             placeholder='Tell me what to create — e.g. "Estimate for John Smith, 2 torsion springs and 1 hour labor $120, 10% off"'
             className="resize-none"
           />
-          <Button onClick={handleGenerate} disabled={busy} className="sm:self-end shrink-0">
+          <Button onClick={handleGenerate} disabled={busy} className="self-end shrink-0">
             <Sparkles className="h-4 w-4 mr-1.5" />
             {busy ? "Building…" : "Create with AI"}
           </Button>

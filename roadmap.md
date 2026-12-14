@@ -19,6 +19,7 @@
 # Phones, tablets and app stores
 - [x] Bottom menu below desktop width, phone-friendly windows, safe areas.
 - [x] Installable app: icons, install details, offline page.
+- [x] Mobile UX pass: + button (Parse message, New job, New invoice, New estimate), share into the app, chart legends, compact date range, AI sheet, Billing tabs and cards.
 - [x] Delete my account, plus public Privacy, Terms, Support and Delete-account pages.
 - [ ] Waiting on user: public contact email for the Support/Privacy/Terms pages (set in `src/lib/legal.ts`).
 - [ ] Waiting on user: how the store app should relate to this web app (native wrapper, camera, push, haptics, store checklist not started).

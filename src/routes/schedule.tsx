@@ -18,6 +18,7 @@ import {
 import { Bell, BellOff, ArrowLeft, Clock, Pencil, Trash2, Plus } from "lucide-react";
 import { RescheduleDialog } from "@/components/schedule/RescheduleDialog";
 import { JobDialog } from "@/components/AddJobDialog";
+import { JOBS_CHANGED_EVENT } from "@/lib/appEvents";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
 import type { Job } from "@/lib/notifications";
@@ -68,6 +69,11 @@ function SchedulePage() {
     setLoading(false);
   }
   useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const onChanged = () => { void load(); };
+    window.addEventListener(JOBS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(JOBS_CHANGED_EVENT, onChanged);
+  }, []);
 
   const filtered = useMemo(() => jobs.filter((j) => {
     if (techFilter !== "all" && j.tech_name !== techFilter) return false;

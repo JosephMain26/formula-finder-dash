@@ -13,6 +13,8 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
+import { PieLegend } from "@/components/charts/PieLegend";
+import { useBelowLg } from "@/hooks/use-below-lg";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Job = Tables<"jobs">;
@@ -25,6 +27,7 @@ interface Props {
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316"];
 
 export function ChartWidget({ jobs, variant }: Props) {
+  const belowLg = useBelowLg();
   const data = useMemo(() => {
     if (variant === "revenue_over_time") {
       const m = new Map<string, number>();
@@ -99,10 +102,10 @@ export function ChartWidget({ jobs, variant }: Props) {
     );
   }
 
-  return (
+  const pie = (
     <ResponsiveContainer width="100%" height="100%">
-      <PieChart>
-        <Pie data={data} dataKey="value" nameKey="name" outerRadius="75%" label={(e: any) => e.name}>
+      <PieChart margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+        <Pie data={data} dataKey="value" nameKey="name" outerRadius={belowLg ? "95%" : "75%"} label={belowLg ? false : (e: any) => e.name}>
           {data.map((_, i) => (
             <Cell key={i} fill={COLORS[i % COLORS.length]} />
           ))}
@@ -110,5 +113,18 @@ export function ChartWidget({ jobs, variant }: Props) {
         <Tooltip />
       </PieChart>
     </ResponsiveContainer>
+  );
+  if (!belowLg) return pie;
+  const money = variant === "payment_split";
+  return (
+    <div className="flex h-full flex-col gap-2">
+      <div className="min-h-[110px] flex-1">{pie}</div>
+      <PieLegend
+        data={data as { name: string; value: number }[]}
+        colors={COLORS}
+        format={(n) => (money ? `$${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : n.toLocaleString())}
+        className="max-h-[45%] shrink-0 overflow-y-auto"
+      />
+    </div>
   );
 }

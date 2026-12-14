@@ -3,6 +3,8 @@ import {
   ResponsiveContainer, AreaChart, Area, BarChart, Bar, LineChart, Line,
   PieChart, Pie, Cell, XAxis, YAxis, Tooltip, CartesianGrid, Legend,
 } from "recharts";
+import { PieLegend } from "@/components/charts/PieLegend";
+import { useBelowLg } from "@/hooks/use-below-lg";
 import type { Tables } from "@/integrations/supabase/types";
 import { jobMetric, isCompleted } from "@/lib/databoard/metrics";
 import { parseLocalDate } from "@/lib/utils";
@@ -79,6 +81,7 @@ interface Props {
 }
 
 export function InsightWidget({ jobs, settings }: Props) {
+  const belowLg = useBelowLg();
   const { dimension, metric, viz, limit = 10, sort = "desc", completedOnly = false } = settings;
 
   const data = useMemo(() => {
@@ -189,22 +192,30 @@ export function InsightWidget({ jobs, settings }: Props) {
   }
 
   // pie or donut
-  return (
+  const pie = (
     <ResponsiveContainer width="100%" height="100%">
-      <PieChart className="font-medium">
+      <PieChart className="font-medium" margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
         <Pie
           data={data}
           dataKey="value"
           nameKey="name"
-          outerRadius="80%"
+          outerRadius={belowLg ? "95%" : "80%"}
           innerRadius={viz === "donut" ? "50%" : 0}
-          label={(e: any) => e.name}
+          label={belowLg ? false : (e: any) => e.name}
         >
           {data.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
         </Pie>
         <Tooltip />
-        <Legend wrapperStyle={{ fontSize: 10 }} />
+        {!belowLg && <Legend wrapperStyle={{ fontSize: 10 }} />}
       </PieChart>
     </ResponsiveContainer>
+  );
+  if (!belowLg) return pie;
+  // Phones/tablets: no outside slice labels (they get cut off); the legend sits under the chart.
+  return (
+    <div className="flex h-full flex-col gap-2">
+      <div className="min-h-[110px] flex-1">{pie}</div>
+      <PieLegend data={data} colors={COLORS} format={(n) => fmt(n, metric)} className="max-h-[45%] shrink-0 overflow-y-auto" />
+    </div>
   );
 }

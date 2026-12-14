@@ -1,5 +1,7 @@
-import { useState } from "react";
-import { Sparkles, Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ClipboardPaste, Sparkles, Loader2 } from "lucide-react";
+import { readClipboardText } from "@/lib/clipboard";
+import { isBelowLg } from "@/hooks/use-below-lg";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,9 +30,45 @@ type Prefill = {
   _companyName?: string;
 };
 
-export function ParseMessageDialog({ onJobSaved }: { onJobSaved: () => void }) {
-  const [open, setOpen] = useState(false);
+interface ParseMessageDialogProps {
+  onJobSaved: () => void;
+  /** Controlled mode (the + button and the share target open it from outside). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Text to start with, e.g. shared from another app. */
+  initialText?: string;
+  hideTrigger?: boolean;
+}
+
+export function ParseMessageDialog({ onJobSaved, open: controlledOpen, onOpenChange, initialText, hideTrigger }: ParseMessageDialogProps) {
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlledOpen ?? innerOpen;
+  const setOpen = (v: boolean) => {
+    onOpenChange?.(v);
+    if (controlledOpen === undefined) setInnerOpen(v);
+  };
   const [message, setMessage] = useState("");
+
+  // On open: start from the shared text, or on phones/tablets try the clipboard (silently skipped when denied).
+  useEffect(() => {
+    if (!open) return;
+    if (initialText) {
+      setMessage(initialText.slice(0, 5000));
+      return;
+    }
+    if (!isBelowLg()) return;
+    let cancelled = false;
+    readClipboardText().then((t) => {
+      if (!cancelled && t.trim()) setMessage((prev) => prev || t.slice(0, 5000));
+    });
+    return () => { cancelled = true; };
+  }, [open, initialText]);
+
+  async function pasteFromClipboard() {
+    const t = await readClipboardText();
+    if (t.trim()) setMessage(t.slice(0, 5000));
+    else toast.error("Couldn't read the clipboard. Press and hold the box, then choose Paste.");
+  }
   const [loading, setLoading] = useState(false);
 
   const [prefill, setPrefill] = useState<Prefill | null>(null);
@@ -191,11 +229,13 @@ export function ParseMessageDialog({ onJobSaved }: { onJobSaved: () => void }) {
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          <Button variant="outline">
-            <Sparkles className="h-4 w-4 mr-2" /> Parse Message
-          </Button>
-        </DialogTrigger>
+        {!hideTrigger && (
+          <DialogTrigger asChild>
+            <Button variant="outline">
+              <Sparkles className="h-4 w-4 mr-2" /> Parse Message
+            </Button>
+          </DialogTrigger>
+        )}
         <DialogContent className="max-w-lg w-[calc(100vw-1rem)] sm:w-[calc(100%-2rem)] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Parse Job from Message</DialogTitle>
@@ -213,6 +253,9 @@ export function ParseMessageDialog({ onJobSaved }: { onJobSaved: () => void }) {
           />
           <div className="flex justify-between items-center text-xs text-muted-foreground">
             <span>{message.length} / 5000</span>
+            <Button type="button" variant="outline" size="sm" className="h-9 lg:hidden" onClick={pasteFromClipboard} disabled={loading}>
+              <ClipboardPaste className="h-4 w-4 mr-1.5" /> Paste
+            </Button>
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setOpen(false)} disabled={loading}>Cancel</Button>

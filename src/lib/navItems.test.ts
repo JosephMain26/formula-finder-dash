@@ -4,12 +4,14 @@ import { isActivePath, mobileNav } from "./navItems";
 
 const paths = (items: { to: string }[]) => items.map((i) => i.to);
 
+const keys = (items: { key: string }[]) => items.map((i) => i.key);
+
 describe("mobileNav", () => {
-  it("gives admins Jobs, Schedule, Billing, Expenses and every other page under More", () => {
+  it("gives admins Jobs, Schedule, Billing on the bar and Expenses plus every other page under More", () => {
     const nav = mobileNav({ isAdmin: true, can: () => true });
-    assert.deepEqual(paths(nav.tabs), ["/", "/schedule", "/billing", "/expenses"]);
+    assert.deepEqual(paths(nav.tabs), ["/", "/schedule", "/billing"]);
     assert.deepEqual(paths(nav.more), [
-      "/clients", "/companies", "/dispatch", "/reports", "/databoard",
+      "/expenses", "/clients", "/companies", "/dispatch", "/reports", "/databoard",
       "/technicians", "/installers", "/upload", "/settings",
     ]);
   });
@@ -23,6 +25,14 @@ describe("mobileNav", () => {
   it("adds Databoard only with the databoard.view permission", () => {
     const nav = mobileNav({ isAdmin: false, can: (k) => k === "databoard.view" });
     assert.deepEqual(paths([...nav.tabs, ...nav.more]), ["/", "/schedule", "/databoard"]);
+  });
+
+  it("orders the + actions Parse message, New job, New invoice, New estimate for admins", () => {
+    assert.deepEqual(keys(mobileNav({ isAdmin: true, can: () => true }).actions), ["parse", "job", "invoice", "estimate"]);
+  });
+
+  it("gives a technician only the job actions, never invoices or estimates", () => {
+    assert.deepEqual(keys(mobileNav({ isAdmin: false, can: () => true }).actions), ["parse", "job"]);
   });
 });
 

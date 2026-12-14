@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth-context";
+import { sharedFromSearch, stashShare } from "@/lib/shareTarget";
 
 // Routes that don't require authentication
 const PUBLIC_PATHS = ["/auth", "/upload", "/sign", "/privacy", "/terms", "/support", "/delete-account"];
@@ -11,6 +12,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
 
   const isPublic = PUBLIC_PATHS.some((p) => location.pathname === p || location.pathname.startsWith(p + "/"));
+
+  // Text shared into the app survives the sign-in redirect and opens Parse message afterwards.
+  useEffect(() => {
+    if (location.pathname === "/share") stashShare(sharedFromSearch(window.location.search));
+  }, [location.pathname]);
 
   useEffect(() => {
     if (loading) return;

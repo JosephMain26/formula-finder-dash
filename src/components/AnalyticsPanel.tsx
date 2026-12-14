@@ -1,3 +1,5 @@
+import { PieLegend } from "@/components/charts/PieLegend";
+import { useBelowLg } from "@/hooks/use-below-lg";
 import { useMemo, useState, useEffect } from "react";
 import {
   BarChart, Bar, PieChart, Pie, LineChart, Line,
@@ -98,6 +100,7 @@ function ChartCard({
   const data = useMemo(() => aggregate(jobs, config.metric), [jobs, config.metric]);
   const label = METRICS.find((m) => m.key === config.metric)?.label || "";
   const handleClick = (d: any) => { if (d?.name) onDrill(config.metric, d.name); };
+  const belowLg = useBelowLg();
 
   return (
     <div className="bg-card border rounded-lg p-3 space-y-2">
@@ -122,10 +125,11 @@ function ChartCard({
       {data.length === 0 ? (
         <div className="h-[180px] flex items-center justify-center text-xs text-muted-foreground">No data</div>
       ) : (
+        <>
         <ResponsiveContainer width="100%" height={180}>
           {config.type === "pie" ? (
-            <PieChart>
-              <Pie data={data} dataKey="value" nameKey="name" outerRadius={60} label={(e) => e.name}
+            <PieChart margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+              <Pie data={data} dataKey="value" nameKey="name" outerRadius={belowLg ? "90%" : 60} label={belowLg ? false : (e) => e.name}
                 onClick={handleClick} className="cursor-pointer">
                 {data.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
               </Pie>
@@ -149,6 +153,14 @@ function ChartCard({
             </BarChart>
           )}
         </ResponsiveContainer>
+        {belowLg && config.type === "pie" && (
+          <PieLegend
+            data={data}
+            colors={COLORS}
+            format={(n) => (/revenue|profit/.test(config.metric) ? `$${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : n.toLocaleString())}
+          />
+        )}
+        </>
       )}
     </div>
   );

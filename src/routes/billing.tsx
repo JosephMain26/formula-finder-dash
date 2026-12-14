@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +46,11 @@ function dismissJobPrompt(id: string) {
 }
 
 export const Route = createFileRoute("/billing")({
+  // ?new=invoice|estimate opens the editor straight away (used by the phone + button).
+  validateSearch: (search: Record<string, unknown>): { new?: DocKind } => {
+    const n = search["new"];
+    return n === "invoice" || n === "estimate" ? { new: n } : {};
+  },
   head: () => ({
     meta: [
       { title: "Estimates & Invoices | Job Dashboard" },
@@ -110,6 +115,18 @@ function BillingPage() {
   }
 
   useEffect(() => { refresh(); }, []);
+
+  // New estimate/invoice requested from outside the page (?new=…): open the usual editor once, then clean the URL.
+  const { new: requestedNew } = Route.useSearch();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState("estimates");
+  const [quickNew, setQuickNew] = useState<{ kind: DocKind; open: boolean }>({ kind: "estimate", open: false });
+  useEffect(() => {
+    if (!requestedNew) return;
+    setTab(requestedNew === "invoice" ? "invoices" : "estimates");
+    setQuickNew({ kind: requestedNew, open: true });
+    navigate({ to: "/billing", search: {}, replace: true });
+  }, [requestedNew, navigate]);
 
   // "Create a job for this estimate/invoice?" after the first save of a document with no job.
   const [jobPrompt, setJobPrompt] = useState<{ res: SavedDocResult; doc: BillingDoc } | null>(null);
@@ -233,6 +250,43 @@ function BillingPage() {
     refresh();
   }
 
+  function renderActions(d: BillingDoc, kind: DocKind) {
+    return (
+      <div className="flex flex-wrap gap-1">
+        <Button variant="ghost" size="icon" className="h-7 w-7" title="View" onClick={() => setViewDoc(d)}>
+          <Eye className="h-3.5 w-3.5" />
+        </Button>
+        <DocumentEditorDialog
+          kind={kind}
+          doc={d}
+          onSaved={handleAfterSave}
+          trigger={<Button variant="ghost" size="icon" className="h-7 w-7" title="Edit"><Pencil className="h-3.5 w-3.5" /></Button>}
+        />
+        <Button variant="ghost" size="icon" className="h-7 w-7" title="Share (email / link / PDF)" onClick={() => setShareDoc(d)}>
+          <Share2 className="h-3.5 w-3.5" />
+        </Button>
+        {kind === "estimate" && d.status !== "approved" && d.status !== "invoiced" && (
+          <Button variant="ghost" size="icon" className="h-7 w-7" title="Approve manually" onClick={() => approve(d)}>
+            <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
+          </Button>
+        )}
+        {kind === "estimate" && d.status === "approved" && (
+          <Button variant="outline" size="sm" className="h-7" onClick={() => convert(d)}>
+            <FileUp className="h-3.5 w-3.5 mr-1" /> To invoice
+          </Button>
+        )}
+        {kind === "invoice" && (
+          <Button variant="outline" size="sm" className="h-7" onClick={() => togglePaid(d)}>
+            {d.paid ? "Mark unpaid" : "Mark paid"}
+          </Button>
+        )}
+        <Button variant="ghost" size="icon" className="h-7 w-7" title="Delete" onClick={() => remove(d)}>
+          <Trash2 className="h-3.5 w-3.5 text-destructive" />
+        </Button>
+      </div>
+    );
+  }
+
   function renderList(kind: DocKind) {
     const rows = filtered.filter((d) => d.kind === kind);
     return (
@@ -264,7 +318,37 @@ function BillingPage() {
           ) : rows.length === 0 ? (
             <p className="text-sm text-muted-foreground py-6 text-center">No {kind}s yet.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            {/* Phones: one card per document; tapping it opens the document. */}
+            <div className="space-y-2 md:hidden">
+              {rows.map((d) => (
+                <div key={d.id} className="rounded-lg border bg-card">
+                  <button
+                    type="button"
+                    onClick={() => setViewDoc(d)}
+                    className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-3 text-left"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{d.doc_number}</div>
+                      <div className="truncate text-sm">{d.client_name || "—"}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {d.issue_date || "—"}
+                        {d.job_id && <span> · job linked</span>}
+                        {d.signed_at && <span> · signed</span>}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <div className="font-semibold">{money(d.total)}</div>
+                      <Badge className={`${STATUS_TONE[d.status] || STATUS_TONE.draft} capitalize`}>{d.status}</Badge>
+                    </div>
+                  </button>
+                  <div className="border-t px-2 py-1 [&_button]:h-10 [&_button]:min-w-10">
+                    {renderActions(d, kind)}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
               <Table className="min-w-[760px]">
                 <TableHeader>
                   <TableRow className="bg-muted/50">
@@ -293,44 +377,14 @@ function BillingPage() {
                       </TableCell>
                       <TableCell className="text-right">{money(d.total)}</TableCell>
                       <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          <Button variant="ghost" size="icon" className="h-7 w-7" title="View" onClick={() => setViewDoc(d)}>
-                            <Eye className="h-3.5 w-3.5" />
-                          </Button>
-                          <DocumentEditorDialog
-                            kind={kind}
-                            doc={d}
-                            onSaved={handleAfterSave}
-                            trigger={<Button variant="ghost" size="icon" className="h-7 w-7" title="Edit"><Pencil className="h-3.5 w-3.5" /></Button>}
-                          />
-                          <Button variant="ghost" size="icon" className="h-7 w-7" title="Share (email / link / PDF)" onClick={() => setShareDoc(d)}>
-                            <Share2 className="h-3.5 w-3.5" />
-                          </Button>
-                          {kind === "estimate" && d.status !== "approved" && d.status !== "invoiced" && (
-                            <Button variant="ghost" size="icon" className="h-7 w-7" title="Approve manually" onClick={() => approve(d)}>
-                              <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
-                            </Button>
-                          )}
-                          {kind === "estimate" && d.status === "approved" && (
-                            <Button variant="outline" size="sm" className="h-7" onClick={() => convert(d)}>
-                              <FileUp className="h-3.5 w-3.5 mr-1" /> To invoice
-                            </Button>
-                          )}
-                          {kind === "invoice" && (
-                            <Button variant="outline" size="sm" className="h-7" onClick={() => togglePaid(d)}>
-                              {d.paid ? "Mark unpaid" : "Mark paid"}
-                            </Button>
-                          )}
-                          <Button variant="ghost" size="icon" className="h-7 w-7" title="Delete" onClick={() => remove(d)}>
-                            <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                          </Button>
-                        </div>
+                        {renderActions(d, kind)}
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -358,12 +412,23 @@ function BillingPage() {
           }}
         />
 
-        <Tabs defaultValue="estimates">
-          <TabsList className="w-full sm:w-auto">
-            <TabsTrigger value="estimates" className="gap-1.5"><FileText className="h-3.5 w-3.5" /> Estimates</TabsTrigger>
-            <TabsTrigger value="invoices" className="gap-1.5"><Receipt className="h-3.5 w-3.5" /> Invoices</TabsTrigger>
-            <TabsTrigger value="products" className="gap-1.5"><Package className="h-3.5 w-3.5" /> Products</TabsTrigger>
-            <TabsTrigger value="categories" className="gap-1.5"><FolderTree className="h-3.5 w-3.5" /> Categories</TabsTrigger>
+        <Tabs value={tab} onValueChange={setTab}>
+          {/* Phones: four equal segments, icon above a short label. From sm up: the usual inline tabs. */}
+          <TabsList className="w-full max-sm:grid max-sm:h-auto max-sm:grid-cols-4 sm:w-auto">
+            {([
+              ["estimates", "Estimates", FileText],
+              ["invoices", "Invoices", Receipt],
+              ["products", "Products", Package],
+              ["categories", "Categories", FolderTree],
+            ] as const).map(([value, label, Icon]) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className="gap-1.5 max-sm:min-h-12 max-sm:min-w-0 max-sm:flex-col max-sm:gap-0.5 max-sm:px-0.5 max-sm:py-1.5 max-sm:text-[11px] max-sm:leading-tight"
+              >
+                <Icon className="h-3.5 w-3.5 max-sm:h-4 max-sm:w-4" /> {label}
+              </TabsTrigger>
+            ))}
           </TabsList>
           <TabsContent value="estimates">{renderList("estimate")}</TabsContent>
           <TabsContent value="invoices">{renderList("invoice")}</TabsContent>
@@ -381,6 +446,13 @@ function BillingPage() {
         open={smartEditorOpen}
         onOpenChange={(v) => { setSmartEditorOpen(v); if (!v) setSmartDraft(null); }}
         initialDraft={smartDraft}
+        onSaved={handleAfterSave}
+      />
+
+      <DocumentEditorDialog
+        kind={quickNew.kind}
+        open={quickNew.open}
+        onOpenChange={(v) => setQuickNew((q) => ({ ...q, open: v }))}
         onSaved={handleAfterSave}
       />
 

@@ -24,6 +24,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ShareRouteImport } from './routes/share'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TechniciansRouteImport } from './routes/technicians'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -111,6 +112,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShareRoute = ShareRouteImport.update({
+  id: '/share',
+  path: '/share',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SupportRoute = SupportRouteImport.update({
   id: '/support',
   path: '/support',
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof ReportsRoute
   '/schedule': typeof ScheduleRoute
   '/settings': typeof SettingsRoute
+  '/share': typeof ShareRoute
   '/support': typeof SupportRoute
   '/technicians': typeof TechniciansRoute
   '/terms': typeof TermsRoute
@@ -215,6 +222,7 @@ export interface FileRoutesByTo {
   '/reports': typeof ReportsRoute
   '/schedule': typeof ScheduleRoute
   '/settings': typeof SettingsRoute
+  '/share': typeof ShareRoute
   '/support': typeof SupportRoute
   '/technicians': typeof TechniciansRoute
   '/terms': typeof TermsRoute
@@ -244,6 +252,7 @@ export interface FileRoutesById {
   '/reports': typeof ReportsRoute
   '/schedule': typeof ScheduleRoute
   '/settings': typeof SettingsRoute
+  '/share': typeof ShareRoute
   '/support': typeof SupportRoute
   '/technicians': typeof TechniciansRoute
   '/terms': typeof TermsRoute
@@ -274,6 +283,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/schedule'
     | '/settings'
+    | '/share'
     | '/support'
     | '/technicians'
     | '/terms'
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/schedule'
     | '/settings'
+    | '/share'
     | '/support'
     | '/technicians'
     | '/terms'
@@ -330,6 +341,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/schedule'
     | '/settings'
+    | '/share'
     | '/support'
     | '/technicians'
     | '/terms'
@@ -359,6 +371,7 @@ export interface RootRouteChildren {
   ReportsRoute: typeof ReportsRoute
   ScheduleRoute: typeof ScheduleRoute
   SettingsRoute: typeof SettingsRoute
+  ShareRoute: typeof ShareRoute
   SupportRoute: typeof SupportRoute
   TechniciansRoute: typeof TechniciansRoute
   TermsRoute: typeof TermsRoute
@@ -479,6 +492,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/share': {
+      id: '/share'
+      path: '/share'
+      fullPath: '/share'
+      preLoaderRoute: typeof ShareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/support': {
       id: '/support'
       path: '/support'
@@ -575,6 +595,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportsRoute: ReportsRoute,
   ScheduleRoute: ScheduleRoute,
   SettingsRoute: SettingsRoute,
+  ShareRoute: ShareRoute,
   SupportRoute: SupportRoute,
   TechniciansRoute: TechniciansRoute,
   TermsRoute: TermsRoute,
