@@ -519,7 +519,7 @@ function BillingPage() {
           continueAfterSave(res);
         }}
       >
-        <DialogContent className="max-w-sm">
+        <DialogContent compact className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Create a job for this {jobPrompt?.doc.kind ?? "document"}?</DialogTitle>
           </DialogHeader>

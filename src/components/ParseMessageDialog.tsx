@@ -12,6 +12,7 @@ import { loadAITraining, applyMarketerRules, applyStructuredRules, recordMatchOv
 import { fetchCandidateJobs, findMatches, type JobLite, type ScoredMatch } from "@/lib/jobMatching";
 import { MatchReviewDialog } from "@/components/parseMessage/MatchReviewDialog";
 import { DiffPreviewDialog } from "@/components/parseMessage/DiffPreviewDialog";
+import { SearchAnimation } from "@/components/SearchAnimation";
 
 type Prefill = {
   phone_no?: string;
@@ -279,16 +280,17 @@ export function ParseMessageDialog({ onJobSaved, open: controlledOpen, onOpenCha
 
       {/* No-match confirmation */}
       <Dialog open={confirmNewOpen} onOpenChange={setConfirmNewOpen}>
-        <DialogContent className="max-w-md w-[calc(100vw-1rem)] sm:w-[calc(100%-2rem)] max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>No matching job found</DialogTitle>
+        <DialogContent compact className="max-w-md">
+          <SearchAnimation />
+          <DialogHeader className="text-center sm:text-center">
+            <DialogTitle>New customer</DialogTitle>
             <DialogDescription>
-              I didn't find a scheduled job from the last 30 days matching the phone, address or customer. Create a new job?
+              No scheduled job in the last 30 days matches this phone, address or name.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setConfirmNewOpen(false)}>Cancel</Button>
-            <Button onClick={() => { setConfirmNewOpen(false); openNewJobFlow(); }}>Create new job</Button>
+          <div className="flex flex-col gap-2 sm:flex-row-reverse">
+            <Button className="min-h-11 w-full" onClick={() => { setConfirmNewOpen(false); openNewJobFlow(); }}>Create new job</Button>
+            <Button className="min-h-11 w-full" variant="outline" onClick={() => setConfirmNewOpen(false)}>Cancel</Button>
           </div>
         </DialogContent>
       </Dialog>

@@ -17,6 +17,7 @@
 - [x] Deposits: request, record, sync with the linked job, carry to invoice.
 
 # Phones, tablets and app stores
+- [x] Keep short confirmations compact on phones and refresh the new-customer question with a local, reduced-motion-aware search animation.
 - [x] Bottom menu below desktop width, phone-friendly windows, safe areas.
 - [x] Installable app: icons, install details, offline page.
 - [x] Mobile UX pass: + button (Parse message, New job, New invoice, New estimate), share into the app, chart legends, compact date range, AI sheet, Billing tabs and cards.
