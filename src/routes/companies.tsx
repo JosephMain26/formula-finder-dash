@@ -312,7 +312,7 @@ function CompanyDialog({ company, onSaved, trigger = "icon" }: { company?: Compa
         </DialogHeader>
         <W9ReviewLayout preview={w9.preview}>
         <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          <W9Field entity="company" value={form.w9_path} onChange={next => setForm(prev => ({ ...prev, w9_path: next }))} onParsed={applyW9} onPreview={w9.setPreview} onBusy={w9.setBusy} />
+          <W9Field entityName={form.company_name} entity="company" value={form.w9_path} onChange={next => setForm(prev => ({ ...prev, w9_path: next }))} onParsed={applyW9} onPreview={w9.setPreview} onBusy={w9.setBusy} />
           <div>
             <label className="text-xs font-medium text-muted-foreground">Marketer Name *</label>
             <Input value={form.company_name} onChange={(e) => update("company_name", e.target.value)} required />

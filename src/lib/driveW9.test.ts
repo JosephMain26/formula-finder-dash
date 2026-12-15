@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
-import { DRIVE_MAX_BYTES, driveFileProblem, driveListQuery, safeW9FileName } from "./driveW9";
+import { DRIVE_MAX_BYTES, driveCopyFileName, driveFileProblem, driveListQuery, safeW9FileName } from "./driveW9";
 
 describe("driveFileProblem", () => {
   it("accepts PDFs and images up to 15 MB", () => {
@@ -38,5 +38,32 @@ describe("safeW9FileName", () => {
   it("keeps storage-safe characters", () => {
     assert.equal(safeW9FileName("W-9 (Amarr).pdf"), "W-9__Amarr_.pdf");
     assert.equal(safeW9FileName(""), "w9");
+  });
+});
+
+describe("driveCopyFileName", () => {
+  it("prefixes the original file name with the contact name", () => {
+    assert.equal(driveCopyFileName("W9.pdf", "Sweet Home Garage Doors"), "Sweet Home Garage Doors - W9.pdf");
+  });
+  it("keeps the original name when there is no contact name", () => {
+    assert.equal(driveCopyFileName("W9.pdf"), "W9.pdf");
+    assert.equal(driveCopyFileName("W9.pdf", "   "), "W9.pdf");
+  });
+  it("does not repeat a name the file already starts with", () => {
+    assert.equal(driveCopyFileName("sweet home garage doors w9.pdf", "Sweet Home Garage Doors"), "sweet home garage doors w9.pdf");
+  });
+  it("removes slashes and line breaks", () => {
+    assert.equal(driveCopyFileName("scan/2026\nw9.pdf", "A/B Doors"), "A B Doors - scan 2026 w9.pdf");
+  });
+  it("falls back to W9 for an empty file name", () => {
+    assert.equal(driveCopyFileName("", "Amarr"), "Amarr - W9");
+  });
+});
+
+describe("driveListQuery foldersOnly", () => {
+  it("lists folders only", () => {
+    const q = driveListQuery({ foldersOnly: true });
+    assert.ok(q.includes("application/vnd.google-apps.folder"));
+    assert.ok(!q.includes("application/pdf"));
   });
 });

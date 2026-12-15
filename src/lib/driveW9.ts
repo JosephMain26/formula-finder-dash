@@ -34,8 +34,10 @@ function quote(value: string): string {
 }
 
 /** Drive search query: folders + PDFs + images; by name everywhere when searching, else inside one folder. */
-export function driveListQuery(input: { search?: string; folderId?: string }): string {
-  const types = `(mimeType = '${DRIVE_FOLDER_TYPE}' or mimeType = 'application/pdf' or mimeType contains 'image/')`;
+export function driveListQuery(input: { search?: string; folderId?: string; foldersOnly?: boolean }): string {
+  const types = input.foldersOnly
+    ? `mimeType = '${DRIVE_FOLDER_TYPE}'`
+    : `(mimeType = '${DRIVE_FOLDER_TYPE}' or mimeType = 'application/pdf' or mimeType contains 'image/')`;
   const search = (input.search ?? "").trim();
   const scope = search ? `name contains ${quote(search)}` : `${quote(input.folderId || "root")} in parents`;
   return `trashed = false and ${scope} and ${types}`;
@@ -44,3 +46,26 @@ export function driveListQuery(input: { search?: string; folderId?: string }): s
 export function safeW9FileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80) || "w9";
 }
+
+function cleanDriveName(value: string): string {
+  // Drive accepts almost anything; drop path separators and control characters so the name stays one readable line.
+  return value.replace(/[\\/\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Name of the copy saved to Google Drive: the original file name, prefixed with the
+ * marketer/technician/installer name when there is one ("Sweet Home Garage Doors - W9.pdf").
+ */
+export function driveCopyFileName(originalName: string, entityName?: string | null): string {
+  const file = cleanDriveName(originalName).slice(0, 150) || "W9";
+  const owner = cleanDriveName(entityName ?? "").slice(0, 80);
+  if (!owner || file.toLowerCase().startsWith(owner.toLowerCase())) return file;
+  return `${owner} - ${file}`;
+}
+
+export function cleanDriveFolderName(value: string): string {
+  return cleanDriveName(value).slice(0, 100);
+}
+
+export interface DriveFolderRef { id: string | null; name: string }
+export const DRIVE_ROOT_FOLDER: DriveFolderRef = { id: null, name: "My Drive" };

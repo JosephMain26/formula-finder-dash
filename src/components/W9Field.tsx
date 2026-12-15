@@ -9,13 +9,28 @@ import { useServerFn } from "@tanstack/react-start";
 import { parseW9 } from "@/lib/w9Ai.functions";
 import type { W9Parsed } from "@/lib/w9";
 import { DriveW9Picker } from "@/components/DriveW9Picker";
-import { W9_READ_MAX_BYTES } from "@/lib/driveW9";
+import { DRIVE_ROOT_FOLDER, W9_READ_MAX_BYTES, type DriveFolderRef } from "@/lib/driveW9";
+import { saveW9CopyToDrive } from "@/lib/driveW9.functions";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+const DRIVE_FOLDER_KEY = "w9-drive-folder";
+function lastDriveFolder(): DriveFolderRef {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(DRIVE_FOLDER_KEY) || "null");
+    if (saved && typeof saved === "object" && "name" in saved && typeof saved.name === "string" && "id" in saved && (saved.id === null || typeof saved.id === "string")) {
+      return { id: saved.id, name: saved.name };
+    }
+  } catch { /* unreadable storage: fall back to My Drive */ }
+  return DRIVE_ROOT_FOLDER;
+}
 
 const BUCKET = "w9-forms";
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
 interface W9FieldProps {
   entity: "company" | "installer" | "technician";
+  /** Marketer / technician / installer name, used to name the copy saved to Google Drive. */
+  entityName?: string;
   value: string | null;
   onChange: (path: string | null) => void;
   onParsed: (data: W9Parsed) => void;
@@ -28,7 +43,7 @@ function displayName(path: string): string {
   return file.replace(/^\d+-/, "");
 }
 
-export function W9Field({ entity, value, onChange, onParsed, onPreview, onBusy }: W9FieldProps) {
+export function W9Field({ entity, entityName, value, onChange, onParsed, onPreview, onBusy }: W9FieldProps) {
   const { isAdmin, isManager } = useAuth();
   const canManage = isAdmin || isManager;
   const inputRef = useRef<HTMLInputElement>(null);
@@ -36,6 +51,38 @@ export function W9Field({ entity, value, onChange, onParsed, onPreview, onBusy }
   const [opening, setOpening] = useState(false);
   const [reading, setReading] = useState(false);
   const [driveOpen, setDriveOpen] = useState(false);
+  // "Save a copy to Google Drive?" step shown after a manual upload.
+  const [copy, setCopy] = useState<{ path: string; fileName: string } | null>(null);
+  const [copyFolder, setCopyFolder] = useState<DriveFolderRef>(DRIVE_ROOT_FOLDER);
+  const [folderOpen, setFolderOpen] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const saveCopy = useServerFn(saveW9CopyToDrive);
+
+  async function saveCopyTo(folder: DriveFolderRef) {
+    if (!copy || copying) return;
+    setCopying(true);
+    try {
+      const owner = (entityName ?? "").trim();
+      const result = await saveCopy({ data: {
+        path: copy.path, fileName: copy.fileName,
+        ...(folder.id ? { folderId: folder.id } : {}),
+        ...(owner ? { entityName: owner } : {}),
+      } });
+      if (!result.ok) {
+        toast.error(`Google Drive copy failed: ${result.error} The W9 is still saved here.`);
+        return;
+      }
+      try { localStorage.setItem(DRIVE_FOLDER_KEY, JSON.stringify(folder)); } catch { /* remembering the folder is optional */ }
+      setCopyFolder(folder);
+      toast.success(`Copy saved to Google Drive / ${folder.name}`);
+      setFolderOpen(false);
+      setCopy(null);
+    } catch {
+      toast.error("Google Drive copy failed. The W9 is still saved here.");
+    } finally {
+      setCopying(false);
+    }
+  }
   const parse = useServerFn(parseW9);
   const callbacks = useRef({ onParsed, onPreview, onBusy });
   callbacks.current = { onParsed, onPreview, onBusy };
@@ -94,6 +141,8 @@ export function W9Field({ entity, value, onChange, onParsed, onPreview, onBusy }
         return;
       }
       onChange(path);
+      setCopyFolder(lastDriveFolder());
+      setCopy({ path, fileName: file.name || raw.name });
       await readW9(path);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not upload W9.");
@@ -190,6 +239,24 @@ export function W9Field({ entity, value, onChange, onParsed, onPreview, onBusy }
         </div>
       )}
       <DriveW9Picker open={driveOpen} onOpenChange={setDriveOpen} entity={entity} onImported={handleDriveFile} />
+      <Dialog open={!!copy && !folderOpen} onOpenChange={next => { if (!next && !copying) setCopy(null); }}>
+        <DialogContent compact className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Save a copy to Google Drive?</DialogTitle>
+            <DialogDescription>
+              The W9 is saved here. A copy can also go to <span className="font-medium text-foreground">Google Drive / {copyFolder.name}</span>.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:space-x-0">
+            <Button type="button" variant="ghost" className="min-h-11" onClick={() => setCopy(null)} disabled={copying}>Skip</Button>
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => setFolderOpen(true)} disabled={copying}>Choose folder</Button>
+            <Button type="button" className="min-h-11" onClick={() => void saveCopyTo(copyFolder)} disabled={copying}>
+              {copying && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save here
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <DriveW9Picker open={folderOpen} onOpenChange={setFolderOpen} entity={entity} folderMode={{ onChoose: folder => void saveCopyTo(folder), busy: copying }} />
     </div>
   );
 }

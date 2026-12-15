@@ -313,7 +313,7 @@ function TechnicianDialog({
         </DialogHeader>
         <W9ReviewLayout preview={w9.preview}>
         <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          <W9Field entity="technician" value={form.w9_path} onChange={next => setForm(prev => ({ ...prev, w9_path: next }))} onParsed={applyW9} onPreview={w9.setPreview} onBusy={w9.setBusy} />
+          <W9Field entityName={form.tech_name} entity="technician" value={form.w9_path} onChange={next => setForm(prev => ({ ...prev, w9_path: next }))} onParsed={applyW9} onPreview={w9.setPreview} onBusy={w9.setBusy} />
           <div>
             <label className="text-xs font-medium text-muted-foreground">Tech Name *</label>
             <Input value={form.tech_name} onChange={(e) => update("tech_name", e.target.value)} required />

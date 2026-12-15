@@ -227,7 +227,7 @@ function InstallerDialog({ installer, onSaved, trigger = "icon" }: { installer?:
         </DialogHeader>
         <W9ReviewLayout preview={w9.preview}>
         <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          <W9Field entity="installer" value={form.w9_path} onChange={next => setForm(prev => ({ ...prev, w9_path: next }))} onParsed={applyW9} onPreview={w9.setPreview} onBusy={w9.setBusy} />
+          <W9Field entityName={form.name} entity="installer" value={form.w9_path} onChange={next => setForm(prev => ({ ...prev, w9_path: next }))} onParsed={applyW9} onPreview={w9.setPreview} onBusy={w9.setBusy} />
           <div>
             <label className="text-xs font-medium text-muted-foreground">Name *</label>
             <Input value={form.name} onChange={(e) => update("name", e.target.value)} required maxLength={100} />

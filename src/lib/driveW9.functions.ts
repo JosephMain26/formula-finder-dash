@@ -3,7 +3,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { canManageW9 } from "./w9";
 import {
-  DRIVE_MAX_BYTES, DRIVE_PAGE_SIZE, driveFileProblem, driveListQuery, isDriveFolder, safeW9FileName, type DriveItem,
+  DRIVE_MAX_BYTES, DRIVE_PAGE_SIZE, cleanDriveFolderName, driveCopyFileName, driveFileProblem, driveListQuery, isDriveFolder,
+  safeW9FileName, type DriveItem,
 } from "./driveW9";
 
 const UNAVAILABLE = "Google Drive is not connected right now. Use Upload instead, or reconnect Google Drive and try again.";
@@ -39,13 +40,14 @@ export const listDriveW9Files = createServerFn({ method: "POST" })
     search: z.string().max(200).optional(),
     folderId: driveId.optional(),
     pageToken: z.string().max(4000).optional(),
+    foldersOnly: z.boolean().optional(),
   }).parse(input))
   .handler(async ({ data, context }): Promise<DriveListResult> => {
     await requireW9Manager(context.supabase, context.userId);
     const { driveFetch, DriveUnavailableError } = await import("./driveW9.server");
     try {
       const response = await driveFetch("/files", {
-        q: driveListQuery({ ...(data.search ? { search: data.search } : {}), ...(data.folderId ? { folderId: data.folderId } : {}) }),
+        q: driveListQuery({ ...(data.search ? { search: data.search } : {}), ...(data.folderId ? { folderId: data.folderId } : {}), ...(data.foldersOnly ? { foldersOnly: true } : {}) }),
         orderBy: "folder,modifiedTime desc",
         pageSize: String(DRIVE_PAGE_SIZE),
         fields: "nextPageToken,files(id,name,mimeType,modifiedTime,size)",
@@ -98,5 +100,67 @@ export const importW9FromDrive = createServerFn({ method: "POST" })
     } catch (error) {
       if (error instanceof DriveUnavailableError) return { ok: false, error: UNAVAILABLE };
       return { ok: false, error: error instanceof Error ? error.message : "Could not get the file from Google Drive." };
+    }
+  });
+
+export type DriveFolderResult = { ok: true; id: string; name: string } | { ok: false; error: string };
+
+export const createDriveFolder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    name: z.string().trim().min(1).max(100),
+    parentId: driveId.optional(),
+  }).parse(input))
+  .handler(async ({ data, context }): Promise<DriveFolderResult> => {
+    await requireW9Manager(context.supabase, context.userId);
+    const name = cleanDriveFolderName(data.name);
+    if (!name) return { ok: false, error: "Enter a folder name." };
+    const { driveFetch, DriveUnavailableError } = await import("./driveW9.server");
+    try {
+      const response = await driveFetch("/files", { fields: "id,name", supportsAllDrives: "true" }, {
+        method: "POST",
+        contentType: "application/json",
+        body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder", parents: [data.parentId ?? "root"] }),
+      });
+      const created = z.object({ id: z.string(), name: z.string() }).parse(await response.json());
+      return { ok: true, id: created.id, name: created.name };
+    } catch (error) {
+      if (error instanceof DriveUnavailableError) return { ok: false, error: UNAVAILABLE };
+      return { ok: false, error: error instanceof Error ? error.message : "Could not create the folder." };
+    }
+  });
+
+export type DriveCopyResult = { ok: true; name: string } | { ok: false; error: string };
+
+export const saveW9CopyToDrive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    path: z.string().min(1).max(300).regex(/^(company|installer|technician)\/[^/]+$/),
+    folderId: driveId.optional(),
+    fileName: z.string().max(300),
+    entityName: z.string().max(200).optional(),
+  }).parse(input))
+  .handler(async ({ data, context }): Promise<DriveCopyResult> => {
+    await requireW9Manager(context.supabase, context.userId);
+    if (data.path.includes("..")) return { ok: false, error: "Invalid W9 file." };
+    const { data: file, error } = await context.supabase.storage.from("w9-forms").download(data.path);
+    if (error || !file || !file.size) return { ok: false, error: "Could not read the saved W9." };
+    if (file.size > DRIVE_MAX_BYTES) return { ok: false, error: "This file is larger than 15 MB." };
+    const { driveFetch, driveMultipartBody, DriveUnavailableError } = await import("./driveW9.server");
+    try {
+      const name = driveCopyFileName(data.fileName, data.entityName);
+      const mimeType = file.type || "application/octet-stream";
+      const boundary = `w9copy${Date.now().toString(36)}`;
+      const response = await driveFetch("/files", { uploadType: "multipart", fields: "id,name", supportsAllDrives: "true" }, {
+        method: "POST",
+        upload: true,
+        contentType: `multipart/related; boundary=${boundary}`,
+        body: driveMultipartBody({ name, mimeType, parents: [data.folderId ?? "root"] }, await file.arrayBuffer(), mimeType, boundary),
+      });
+      const saved = z.object({ name: z.string() }).safeParse(await response.json());
+      return { ok: true, name: saved.success ? saved.data.name : name };
+    } catch (caught) {
+      if (caught instanceof DriveUnavailableError) return { ok: false, error: "Google Drive is not connected" };
+      return { ok: false, error: caught instanceof Error ? caught.message : "Google Drive did not accept the file." };
     }
   });
