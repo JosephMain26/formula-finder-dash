@@ -6,7 +6,7 @@ import {
   DialogContent,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Loader2, Upload, X } from "lucide-react";
+import { Camera, Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/compressImage";
 
@@ -24,6 +24,7 @@ export function CheckPhotoField({ label, value, onChange, required }: CheckPhoto
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -56,6 +57,14 @@ export function CheckPhotoField({ label, value, onChange, required }: CheckPhoto
         ref={inputRef}
         type="file"
         accept="image/*"
+        className="hidden"
+        onChange={(e) => handleFile(e.target.files?.[0])}
+      />
+      {/* Camera-only input: phones open the camera directly; the input above offers the gallery too. */}
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
         capture="environment"
         className="hidden"
         onChange={(e) => handleFile(e.target.files?.[0])}
@@ -72,24 +81,39 @@ export function CheckPhotoField({ label, value, onChange, required }: CheckPhoto
           </Dialog>
           <button
             type="button"
-            onClick={() => { onChange(""); if (inputRef.current) inputRef.current.value = ""; }}
+            onClick={() => { onChange(""); if (inputRef.current) inputRef.current.value = ""; if (cameraRef.current) cameraRef.current.value = ""; }}
             className="absolute right-1 top-1 rounded-full bg-background/80 p-1 text-foreground shadow hover:bg-background"
             aria-label="Remove photo"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
+      ) : busy ? (
+        <div className="mt-1 flex h-32 w-full flex-col items-center justify-center gap-1 rounded-md border border-dashed">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          <span className="text-xs text-muted-foreground">Uploading…</span>
+        </div>
       ) : (
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-1 h-32 w-full flex-col gap-1 border-dashed"
-          disabled={busy}
-          onClick={() => inputRef.current?.click()}
-        >
-          {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
-          <span className="text-xs text-muted-foreground">{busy ? "Uploading…" : "Upload photo"}</span>
-        </Button>
+        <div className="mt-1 grid h-32 w-full grid-cols-2 gap-2 lg:grid-cols-1">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-full flex-col gap-1 border-dashed lg:hidden"
+            onClick={() => cameraRef.current?.click()}
+          >
+            <Camera className="h-5 w-5" />
+            <span className="text-xs text-muted-foreground">Take photo</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-full flex-col gap-1 border-dashed"
+            onClick={() => inputRef.current?.click()}
+          >
+            <Upload className="h-5 w-5" />
+            <span className="text-xs text-muted-foreground">Upload</span>
+          </Button>
+        </div>
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import {
   computeReportData,
   renderReportHtml,
   resolveSpecRange,
+  shouldSkipMarketerReport,
   type ReportSpec,
 } from "@/lib/reportSpec";
 import { summarizeByTech, renderTechReportHtml, techRangeText } from "@/lib/techReport";
@@ -29,6 +30,8 @@ type Recipients = {
   emails?: string[];
   perMarketer?: boolean;
   sendToMarketer?: boolean;
+  /** Per-marketer mode: skip marketers with no rows or a $0 balance for the period. */
+  onlyWithBalance?: boolean;
   kind?: "jobs" | "tech";
   techs?: string[];
   sendToTech?: boolean;
@@ -240,6 +243,7 @@ export const Route = createFileRoute("/api/public/hooks/dispatch-report-automati
               for (const name of names) {
                 const perSpec: ReportSpec = { ...spec, marketers: [name] };
                 const data = computeReportData(jobs, perSpec, localToday, partsCharges);
+                if (shouldSkipMarketerReport(data, rec.onlyWithBalance)) continue;
                 const html = renderReportHtml(data, perSpec);
 
                 const recipients = new Set<string>(chosen);

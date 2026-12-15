@@ -252,3 +252,25 @@ export async function savePaymentDefaults(s: PaymentDefaultsSetting) {
     updated_at: new Date().toISOString(),
   });
 }
+
+// ---------- Estimate & invoice email templates ----------
+import { EMAIL_TEMPLATES_KEY, type EmailTemplates } from "@/lib/emailTemplates";
+
+export async function loadEmailTemplates(): Promise<EmailTemplates> {
+  const { data } = await (supabase as any)
+    .from("app_settings")
+    .select("value")
+    .eq("key", EMAIL_TEMPLATES_KEY)
+    .maybeSingle();
+  const t = data?.value?.templates;
+  return t && typeof t === "object" ? (t as EmailTemplates) : {};
+}
+
+export async function saveEmailTemplates(templates: EmailTemplates) {
+  const { error } = await (supabase as any).from("app_settings").upsert({
+    key: EMAIL_TEMPLATES_KEY,
+    value: { templates },
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+}

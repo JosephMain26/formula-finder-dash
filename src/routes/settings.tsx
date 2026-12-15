@@ -11,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { JobFormBuilder } from "@/components/settings/JobFormBuilder";
 import { MessageTemplatesManager } from "@/components/settings/MessageTemplatesManager";
 import { BillingTemplatesManager } from "@/components/settings/BillingTemplatesManager";
+import { EmailTemplatesManager } from "@/components/settings/EmailTemplatesManager";
 import { StatusesManager } from "@/components/settings/StatusesManager";
 import { TypeGroupsManager } from "@/components/settings/TypeGroupsManager";
 import { InstallationCatalogManager } from "@/components/settings/InstallationCatalogManager";
@@ -452,7 +453,10 @@ function SettingsPage() {
           </TabsContent>
 
           <TabsContent value="billing-templates" className="mt-4">
-            <BillingTemplatesManager />
+            <div className="space-y-4">
+              <BillingTemplatesManager />
+              <EmailTemplatesManager />
+            </div>
           </TabsContent>
 
           <TabsContent value="catalog" className="mt-4">

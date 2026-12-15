@@ -403,3 +403,16 @@ export function renderReportHtml(data: ReportData, spec: ReportSpec): string {
   void enabled;
   return `<div>${parts.join("\n")}</div>`;
 }
+
+/**
+ * "Only marketers with a balance": skip a per-marketer report that has no rows
+ * or whose balance total (the number the report shows) is $0.
+ */
+export function shouldSkipMarketerReport(
+  data: Pick<ReportData, "jobCount" | "balanceGrandNet">,
+  onlyWithBalance: boolean | undefined,
+): boolean {
+  if (!onlyWithBalance) return false;
+  if (data.jobCount === 0) return true;
+  return Math.round((Number(data.balanceGrandNet) || 0) * 100) === 0;
+}

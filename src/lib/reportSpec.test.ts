@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
-import { computeReportData, DEFAULT_REPORT_SPEC } from "./reportSpec";
+import { computeReportData, DEFAULT_REPORT_SPEC, shouldSkipMarketerReport } from "./reportSpec";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Job = Tables<"jobs">;
@@ -36,5 +36,20 @@ describe("computeReportData marketer whitespace trimming", () => {
     });
     assert.equal(data.jobCount, 2);
     assert.equal(data.totals.revenue, 549);
+  });
+});
+describe("only marketers with a balance", () => {
+  it("sends everything when the option is off", () => {
+    assert.equal(shouldSkipMarketerReport({ jobCount: 0, balanceGrandNet: 0 }, false), false);
+    assert.equal(shouldSkipMarketerReport({ jobCount: 0, balanceGrandNet: 0 }, undefined), false);
+  });
+  it("skips a report with no rows", () => {
+    assert.equal(shouldSkipMarketerReport({ jobCount: 0, balanceGrandNet: 50 }, true), true);
+  });
+  it("skips a $0 balance and keeps any other balance, owed either way", () => {
+    assert.equal(shouldSkipMarketerReport({ jobCount: 3, balanceGrandNet: 0 }, true), true);
+    assert.equal(shouldSkipMarketerReport({ jobCount: 3, balanceGrandNet: 0.004 }, true), true);
+    assert.equal(shouldSkipMarketerReport({ jobCount: 3, balanceGrandNet: 120.5 }, true), false);
+    assert.equal(shouldSkipMarketerReport({ jobCount: 3, balanceGrandNet: -80 }, true), false);
   });
 });

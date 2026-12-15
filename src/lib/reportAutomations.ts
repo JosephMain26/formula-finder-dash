@@ -21,6 +21,8 @@ export type AutomationRecipients = {
   perMarketer: boolean;
   /** When perMarketer is on, also email each marketer their own report at their contact email. */
   sendToMarketer?: boolean;
+  /** When perMarketer is on, skip marketers with no rows or a $0 balance for the report period. Default false. */
+  onlyWithBalance?: boolean;
   /** Kind of report this automation sends. Stored in the recipients jsonb so no schema change is needed. */
   kind?: AutomationKind;
   /** Technician names to include ("tech" kind). Empty = every technician with jobs. */

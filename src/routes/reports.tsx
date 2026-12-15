@@ -1,3 +1,4 @@
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -895,6 +896,28 @@ function AutomationForm({
               <span className="block text-xs text-muted-foreground">to their contact email</span>
             </span>
           </label>
+        )}
+
+        {kind === "jobs" && rec.perMarketer && (
+          <div className="pl-1 pt-1">
+            <span className="text-xs text-muted-foreground">Send reports for</span>
+            <RadioGroup
+              className="mt-1 gap-1.5"
+              value={rec.onlyWithBalance ? "balance" : "all"}
+              onValueChange={(v) => setRec({ onlyWithBalance: v === "balance" })}
+            >
+              <label className="flex items-center gap-2 text-sm cursor-pointer">
+                <RadioGroupItem value="all" /> All selected marketers
+              </label>
+              <label className="flex items-start gap-2 text-sm cursor-pointer">
+                <RadioGroupItem value="balance" className="mt-0.5" />
+                <span>
+                  Only marketers with a balance for the report period
+                  <span className="block text-xs text-muted-foreground">Skips marketers with no jobs or a $0.00 balance total.</span>
+                </span>
+              </label>
+            </RadioGroup>
+          </div>
         )}
 
         {kind === "jobs" && rec.perMarketer && (

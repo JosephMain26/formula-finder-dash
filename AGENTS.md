@@ -22,3 +22,5 @@
 - Self-service account deletion is `deleteMyAccount` in `src/lib/account.functions.ts`; add every new column that stores a user id to its `UNLINK` list so business records survive with the link cleared.
 - Public contact details and the legal pages' date come from `src/lib/legal.ts`.
 - Catalog search, category-chip scope, "recently used" and the add-or-increment line rule for the estimate/invoice product picker live in the pure `src/lib/productSearch.ts` (tested); `ProductPicker` only renders them, and lines are matched to products by name because `billing_items` has no product id.
+- Estimate/invoice email wording (client emails in `ShareDocumentDialog`, the approval notice in `signDocument`) comes from the pure `src/lib/emailTemplates.ts` (tested): built-in text, placeholders and HTML rendering live there, stored overrides in `app_settings` key `email_templates`; never build that HTML inline, since the renderer is what escapes user text.
+- Per-marketer scheduled reports decide skipping through `shouldSkipMarketerReport` in `src/lib/reportSpec.ts` (tested), from the same `ReportData` that is rendered.

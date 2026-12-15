@@ -62,10 +62,6 @@ export const getPublicDocument = createServerFn({ method: "POST" })
 const SENDER_DOMAIN = "notify.gedatajob.com";
 const FROM_ADDRESS = `Estimates <reports@${SENDER_DOMAIN}>`;
 
-function esc(s: string) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
 /** Client-side approval: records name, drawn signature, IP, time and device. */
 export const signDocument = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => SignSchema.parse(input))
@@ -73,7 +69,7 @@ export const signDocument = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: doc, error } = await (supabaseAdmin as any)
       .from("billing_documents")
-      .select("id, kind, doc_number, client_name, total, job_id, created_by, status, signed_at, share_expires_at")
+      .select("id, kind, doc_number, client_name, total, job_id, created_by, status, signed_at, share_expires_at, due_date, amount_paid, sender_name, sender_phone, deposit_enabled, deposit_type, deposit_value, deposit_paid, deposit_paid_at, deposit_payment_method")
       .eq("share_token", data.token)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -138,17 +134,40 @@ export const signDocument = createServerFn({ method: "POST" })
         const emails = Array.from(
           new Set(((profs as any[]) || []).map((p) => (p.email || "").trim().toLowerCase()).filter(Boolean)),
         );
-        const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#ffffff;color:#111827">
-          <h2 style="margin:0 0 12px">Estimate Approved</h2>
-          <p style="margin:0 0 12px"><strong>${esc(data.fullName)}</strong> has signed and approved estimate <strong>${esc(label)}</strong>.</p>
-          <p style="margin:0 0 6px"><strong>Client:</strong> ${esc(doc.client_name || "—")}</p>
-          <p style="margin:0 0 6px"><strong>Total:</strong> ${esc(totalStr)}</p>
-          <p style="margin:0 0 16px"><strong>Signed at:</strong> ${esc(new Date().toLocaleString("en-US"))}</p>
-          <p style="margin:0;color:#6b7280;font-size:13px">Open Estimates &amp; Invoices in your dashboard to view the signature or convert it to an invoice.</p>
-        </div>`;
+        const { buildEmail, docEmailVars, EMAIL_TEMPLATES_KEY } = await import("@/lib/emailTemplates");
+        const { data: setting } = await (supabaseAdmin as any)
+          .from("app_settings").select("value").eq("key", EMAIL_TEMPLATES_KEY).maybeSingle();
+        let jobDeposit = null;
+        if (doc.job_id) {
+          const { data: job } = await (supabaseAdmin as any)
+            .from("jobs").select("deposit_received, deposit_amount, deposit_date, deposit_payment_method").eq("id", doc.job_id).maybeSingle();
+          jobDeposit = job ?? null;
+        }
+        let origin = "";
+        try { origin = new URL(getRequest().url).origin; } catch { origin = ""; }
+        const vars = docEmailVars(
+          {
+            ...doc,
+            total: Number(doc.total) || 0,
+            amount_paid: Number(doc.amount_paid) || 0,
+            deposit_enabled: !!doc.deposit_enabled,
+            deposit_type: doc.deposit_type === "amount" ? "amount" : "percent",
+            deposit_value: doc.deposit_value == null ? 50 : Number(doc.deposit_value) || 0,
+            deposit_paid: !!doc.deposit_paid,
+          },
+          origin ? `${origin}/sign/${data.token}` : "",
+          jobDeposit,
+        );
+        const { subject, html } = buildEmail(setting?.value?.templates, "estimate_approved_me", {
+          ...vars,
+          client_name: doc.client_name || "—",
+          doc_number: label,
+          signer_name: data.fullName,
+          signed_at: new Date().toLocaleString("en-US"),
+        });
         for (const to of emails) {
           await (await import("@/lib/emailQueue.server")).queueAppEmail(supabaseAdmin, {
-            to, subject: `Estimate ${label} approved by ${data.fullName}`, html, label: "estimate_approved", fromName: "Estimates",
+            to, subject, html, label: "estimate_approved", fromName: "Estimates",
             idempotencyKey: `estimate-approved-${doc.id}-${to}`,
           });
         }

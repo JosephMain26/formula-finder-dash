@@ -5,7 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Link2, Mail, Printer, Copy, Check } from "lucide-react";
 import { toast } from "sonner";
-import { createShareLink, money, shareUrl, type BillingDoc } from "@/lib/billing";
+import { createShareLink, loadJobDeposit, shareUrl, type BillingDoc } from "@/lib/billing";
+import { buildEmail, docEmailVars } from "@/lib/emailTemplates";
+import { loadEmailTemplates } from "@/lib/settings";
 import { sendAutomationEmail } from "@/lib/automationEmail.functions";
 
 interface Props {
@@ -61,19 +63,16 @@ export function ShareDocumentDialog({ doc, open, onOpenChange, onUpdated, onOpen
     setBusy(true);
     try {
       const url = await ensureLink();
-      const ctaText = doc!.kind === "estimate" ? "Review &amp; approve estimate" : "View invoice";
-      await sendAutomationEmail({
-        data: {
-          to,
-          subject: `${label} ${doc!.doc_number}${doc!.kind === "estimate" ? " for your approval" : ""}`,
-          html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#ffffff;color:#111827">
-            <p>Hi ${doc!.client_name || "there"},</p>
-            <p>Your ${label.toLowerCase()} <strong>${doc!.doc_number}</strong> for <strong>${money(doc!.total)}</strong> is ready.</p>
-            <p style="margin:20px 0"><a href="${url}" style="display:inline-block;padding:10px 18px;background:#111827;color:#ffffff;text-decoration:none;border-radius:6px">${ctaText}</a></p>
-            <p style="font-size:12px;color:#6b7280">Or copy this link: ${url}</p>
-          </div>`,
-        },
-      });
+      const [templates, job] = await Promise.all([
+        loadEmailTemplates().catch(() => ({})),
+        doc!.job_id ? loadJobDeposit(doc!.job_id).catch(() => null) : null,
+      ]);
+      const { subject, html } = buildEmail(
+        templates,
+        doc!.kind === "estimate" ? "estimate_client" : "invoice_client",
+        docEmailVars(doc!, url, job),
+      );
+      await sendAutomationEmail({ data: { to, subject, html } });
       toast.success(`${label} emailed to ${to}`);
       onOpenChange(false);
     } catch (e: any) {
