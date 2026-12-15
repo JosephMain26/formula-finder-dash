@@ -3,11 +3,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { compressImage } from "@/lib/compressImage";
 import { Button } from "@/components/ui/button";
-import { ExternalLink, FileText, Loader2, Trash2, Upload } from "lucide-react";
+import { ExternalLink, FileText, HardDrive, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { parseW9 } from "@/lib/w9Ai.functions";
 import type { W9Parsed } from "@/lib/w9";
+import { DriveW9Picker } from "@/components/DriveW9Picker";
+import { W9_READ_MAX_BYTES } from "@/lib/driveW9";
 
 const BUCKET = "w9-forms";
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
@@ -33,6 +35,7 @@ export function W9Field({ entity, value, onChange, onParsed, onPreview, onBusy }
   const [uploading, setUploading] = useState(false);
   const [opening, setOpening] = useState(false);
   const [reading, setReading] = useState(false);
+  const [driveOpen, setDriveOpen] = useState(false);
   const parse = useServerFn(parseW9);
   const callbacks = useRef({ onParsed, onPreview, onBusy });
   callbacks.current = { onParsed, onPreview, onBusy };
@@ -99,6 +102,16 @@ export function W9Field({ entity, value, onChange, onParsed, onPreview, onBusy }
     }
   }
 
+  // A file picked from Google Drive is already stored by the server; from here it is treated like a manual upload.
+  async function handleDriveFile(path: string, size: number) {
+    onChange(path);
+    if (size > W9_READ_MAX_BYTES) {
+      toast.info("W9 saved. It is over 10 MB, so it was not read automatically; enter the details manually.");
+      return;
+    }
+    await readW9(path);
+  }
+
   async function handleView() {
     if (!value) return;
     setOpening(true);
@@ -155,19 +168,28 @@ export function W9Field({ entity, value, onChange, onParsed, onPreview, onBusy }
               {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Upload className="h-3.5 w-3.5 mr-1" />}
               Replace
             </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setDriveOpen(true)} disabled={uploading || reading}>
+              <HardDrive className="h-3.5 w-3.5 mr-1" />
+              From Google Drive
+            </Button>
             <Button type="button" variant="ghost" size="icon" className="h-8 w-8" disabled={uploading || reading} onClick={() => onChange(null)} title="Remove W9">
               <Trash2 className="h-3.5 w-3.5 text-destructive" />
             </Button>
           </div>
         </div>
       ) : (
-        <div className="mt-1.5">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()} disabled={uploading || reading}>
             {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Upload className="h-3.5 w-3.5 mr-1.5" />}
             {uploading ? "Uploading..." : "Upload W9 (PDF or photo)"}
           </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setDriveOpen(true)} disabled={uploading || reading}>
+            <HardDrive className="h-3.5 w-3.5 mr-1" />
+            From Google Drive
+          </Button>
         </div>
       )}
+      <DriveW9Picker open={driveOpen} onOpenChange={setDriveOpen} entity={entity} onImported={handleDriveFile} />
     </div>
   );
 }
