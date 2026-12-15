@@ -280,12 +280,12 @@ export function ParseMessageDialog({ onJobSaved, open: controlledOpen, onOpenCha
 
       {/* No-match confirmation */}
       <Dialog open={confirmNewOpen} onOpenChange={setConfirmNewOpen}>
-        <DialogContent compact className="max-w-md">
+        <DialogContent compact className="max-w-md gap-2">
           <SearchAnimation />
           <DialogHeader className="text-center sm:text-center">
-            <DialogTitle>New customer</DialogTitle>
+            <DialogTitle>Seems like a new job</DialogTitle>
             <DialogDescription>
-              No scheduled job in the last 30 days matches this phone, address or name.
+              No previous jobs with the current details found.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
