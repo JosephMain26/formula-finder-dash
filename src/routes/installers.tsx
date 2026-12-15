@@ -8,11 +8,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Pencil, Trash2, ArrowLeft } from "lucide-react";
+import { Plus, Pencil, Trash2, ArrowLeft, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { W9Field } from "@/components/W9Field";
 import { useW9Review, W9ReviewLayout, W9DetailsFields } from "@/components/W9Review";
 import { mergeEmptyFields, type W9Parsed } from "@/lib/w9";
+import { MobileContactCards, type MobileContactCardItem } from "@/components/MobileContactCards";
 
 type Installer = {
   id: string;
@@ -60,6 +61,20 @@ function InstallersPage() {
     fetchInstallers();
   }
 
+  const mobileItems: MobileContactCardItem[] = installers.map((inst) => ({
+    id: inst.id,
+    name: inst.name,
+    secondary: inst.phone_number || inst.email || "",
+    email: inst.email,
+    phone: inst.phone_number,
+    tags: inst.install_types || [],
+    w9Path: inst.w9_path,
+    details: [{ label: "Install types", value: inst.install_types?.join(", ") || "—" }],
+    edit: <InstallerDialog installer={inst} trigger="edit" onSaved={fetchInstallers} />,
+    uploadW9: <InstallerDialog installer={inst} trigger="upload" onSaved={fetchInstallers} />,
+    onDelete: () => deleteInstaller(inst.id),
+  }));
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
@@ -91,7 +106,9 @@ function InstallersPage() {
                 <p className="text-sm mt-1">Add your first installer to get started.</p>
               </div>
             ) : (
-              <div className="rounded-lg border overflow-x-auto">
+              <>
+              <MobileContactCards items={mobileItems} />
+              <div className="hidden lg:block rounded-lg border overflow-x-auto">
                 <Table className="min-w-[700px]">
                   <TableHeader>
                     <TableRow className="bg-muted/50">
@@ -125,6 +142,7 @@ function InstallersPage() {
                   </TableBody>
                 </Table>
               </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -133,7 +151,7 @@ function InstallersPage() {
   );
 }
 
-function InstallerDialog({ installer, onSaved }: { installer?: Installer; onSaved: () => void }) {
+function InstallerDialog({ installer, onSaved, trigger = "icon" }: { installer?: Installer; onSaved: () => void; trigger?: "icon" | "edit" | "upload" }) {
   const isEdit = !!installer;
   const [open, setOpen] = useState(false);
   const w9 = useW9Review("installer", installer?.id, open);
@@ -193,7 +211,11 @@ function InstallerDialog({ installer, onSaved }: { installer?: Installer; onSave
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        {isEdit ? (
+        {isEdit ? trigger === "edit" ? (
+          <Button type="button" variant="outline" className="min-h-11 flex-1"><Pencil className="h-4 w-4" /> Edit</Button>
+        ) : trigger === "upload" ? (
+          <Button type="button" variant="outline" className="min-h-11 flex-1"><Upload className="h-4 w-4" /> Upload W-9</Button>
+        ) : (
           <Button variant="ghost" size="icon"><Pencil className="h-4 w-4" /></Button>
         ) : (
           <Button><Plus className="h-4 w-4 mr-2" /> Add Installer</Button>

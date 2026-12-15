@@ -8,12 +8,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Pencil, Trash2, ArrowLeft, Eye, EyeOff, RefreshCw } from "lucide-react";
+import { Plus, Pencil, Trash2, ArrowLeft, Eye, EyeOff, RefreshCw, Upload } from "lucide-react";
 import { W9Field } from "@/components/W9Field";
 import { useW9Review, W9ReviewLayout, W9DetailsFields } from "@/components/W9Review";
 import { mergeEmptyFields, type W9Parsed } from "@/lib/w9";
 import { toast } from "sonner";
+import { MobileContactCards, type MobileContactCardItem } from "@/components/MobileContactCards";
+import { summarizeByTech } from "@/lib/techReport";
+import type { Tables } from "@/integrations/supabase/types";
 
+type Job = Tables<"jobs">;
 type Technician = {
   id: string;
   tech_name: string;
@@ -49,15 +53,18 @@ function TechniciansPage() {
   const [profiles, setProfiles] = useState<ProfileLite[]>([]);
   const [loading, setLoading] = useState(true);
   const [showPins, setShowPins] = useState(false);
+  const [jobs, setJobs] = useState<Job[]>([]);
 
   async function fetchAll() {
     setLoading(true);
-    const [{ data: t }, { data: p }] = await Promise.all([
+    const [{ data: t }, { data: p }, { data: j }] = await Promise.all([
       (supabase as any).from("technicians").select("*").order("tech_name"),
       (supabase as any).from("profiles").select("id, display_name, email").order("display_name"),
+      supabase.from("jobs").select("*").order("job_date", { ascending: false }),
     ]);
     setTechnicians((t as Technician[]) || []);
     setProfiles((p as ProfileLite[]) || []);
+    setJobs((j as Job[]) || []);
     setLoading(false);
   }
 
@@ -74,6 +81,33 @@ function TechniciansPage() {
     const p = profiles.find((x) => x.id === uid);
     return p ? (p.display_name || p.email || uid.slice(0, 8)) : "—";
   };
+
+  const mobileItems = useMemo<MobileContactCardItem[]>(() => {
+    const balances = new Map(summarizeByTech(jobs, { statuses: ["Completed"] }).map((s) => [s.tech, s.netBalance]));
+    return technicians.map((tech) => {
+      const profile = profiles.find((p) => p.id === tech.user_id);
+      return {
+        id: tech.id,
+        name: tech.tech_name,
+        secondary: profileLabel(tech.user_id),
+        email: tech.report_email || profile?.email,
+        phone: tech.phone_number,
+        payLabel: tech.percentage != null ? `${tech.percentage}%` : "",
+        balance: balances.get(tech.tech_name.trim()) ?? 0,
+        balanceKind: "technician",
+        w9Path: tech.w9_path,
+        details: [
+          { label: "Linked user", value: profileLabel(tech.user_id) },
+          { label: "Pincode", value: tech.pincode ? (showPins ? tech.pincode : "••••••") : "—" },
+          { label: "City", value: tech.city || "—" },
+          { label: "Report email", value: tech.report_email || "—" },
+        ],
+        edit: <TechnicianDialog technician={tech} profiles={profiles} trigger="edit" onSaved={fetchAll} />,
+        uploadW9: <TechnicianDialog technician={tech} profiles={profiles} trigger="upload" onSaved={fetchAll} />,
+        onDelete: () => deleteTechnician(tech.id),
+      };
+    });
+  }, [technicians, profiles, jobs, showPins]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -110,7 +144,9 @@ function TechniciansPage() {
                 <p className="text-sm mt-1">Add your first technician to get started.</p>
               </div>
             ) : (
-              <div className="rounded-lg border overflow-x-auto">
+              <>
+              <MobileContactCards items={mobileItems} />
+              <div className="hidden lg:block rounded-lg border overflow-x-auto">
                 <Table className="min-w-[900px]">
                   <TableHeader>
                     <TableRow className="bg-muted/50">
@@ -152,6 +188,7 @@ function TechniciansPage() {
                   </TableBody>
                 </Table>
               </div>
+              </>
             )}
           </CardContent>
         </Card>
@@ -164,10 +201,12 @@ function TechnicianDialog({
   technician,
   profiles,
   onSaved,
+  trigger = "icon",
 }: {
   technician?: Technician;
   profiles: ProfileLite[];
   onSaved: () => void;
+  trigger?: "icon" | "edit" | "upload";
 }) {
   const isEdit = !!technician;
   const [open, setOpen] = useState(false);
@@ -258,7 +297,11 @@ function TechnicianDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        {isEdit ? (
+        {isEdit ? trigger === "edit" ? (
+          <Button type="button" variant="outline" className="min-h-11 flex-1"><Pencil className="h-4 w-4" /> Edit</Button>
+        ) : trigger === "upload" ? (
+          <Button type="button" variant="outline" className="min-h-11 flex-1"><Upload className="h-4 w-4" /> Upload W-9</Button>
+        ) : (
           <Button variant="ghost" size="icon"><Pencil className="h-4 w-4" /></Button>
         ) : (
           <Button><Plus className="h-4 w-4 mr-2" /> Add Technician</Button>
