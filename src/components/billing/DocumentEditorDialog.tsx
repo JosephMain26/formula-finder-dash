@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { DndContext, closestCenter, MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { reorderBillingItems } from "@/lib/billingItemOrder";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
-import { Plus, Trash2, BookmarkPlus, UserPlus, X, ChevronsUpDown } from "lucide-react";
+import { Plus, Trash2, BookmarkPlus, UserPlus, X, ChevronsUpDown, GripVertical } from "lucide-react";
 import { computeDeposit, type DepositType } from "@/lib/deposit";
 import { ProductPhotoThumb } from "./ProductPhotoThumb";
 import { loadProductCategories, loadProducts, createProduct, type Product, type ProductCategory } from "@/lib/products";
@@ -28,6 +32,27 @@ import {
 
 type ClientRow = { id: string; name: string; phone: string | null; email: string | null; address: string | null };
 type JobRow = { id: string; po_number: string | null; job_date: string | null; address: string | null; price: number | null };
+
+type EditorItem = BillingItem & { dragId: string };
+
+function editorItem(item: BillingItem): EditorItem {
+  return { ...item, dragId: item.id || makeId() };
+}
+
+function SortableItem({ id, index, children }: { id: string; index: number; children: ReactNode }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`relative rounded-md border p-2 space-y-2 ${isDragging ? "z-10 bg-background shadow-lg" : ""}`}>
+      <Button ref={setActivatorNodeRef} type="button" variant="ghost" size="icon"
+        className="h-10 w-10 touch-none cursor-grab active:cursor-grabbing"
+        aria-label={`Reorder line item ${index + 1}`} {...attributes} {...listeners}>
+        <GripVertical className="h-5 w-5" />
+      </Button>
+      {children}
+    </div>
+  );
+}
 
 export type SavedDocResult = {
   id: string;
@@ -58,7 +83,12 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
   const activeKind: DocKind = initialDraft?.kind ?? doc?.kind ?? kind;
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<BillingDoc>(doc ?? newDoc(activeKind, ""));
-  const [items, setItems] = useState<BillingItem[]>([emptyItem(0)]);
+  const [items, setItems] = useState<EditorItem[]>([]);
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [templates, setTemplates] = useState<BillingTemplate[]>([]);
@@ -93,7 +123,7 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
     loadBillingTemplates().then(setTemplates);
     if (doc?.id) {
       setForm(doc);
-      loadItems(doc.id).then((rows) => setItems(rows.length ? rows : [emptyItem(0)]));
+      loadItems(doc.id).then((rows) => setItems((rows.length ? rows : [emptyItem(0)]).map(editorItem)));
     } else {
       Promise.all([nextDocNumber(activeKind), loadBillingTemplates()]).then(([n, tpl]) => {
         setTemplates(tpl);
@@ -127,7 +157,7 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
           setForm(base);
         }
       });
-      setItems(initialDraft?.items.length ? initialDraft.items : [emptyItem(0)]);
+      setItems((initialDraft?.items.length ? initialDraft.items : [emptyItem(0)]).map(editorItem));
     }
   }, [open, doc, activeKind, presetJobId, initialDraft]);
 
@@ -162,7 +192,7 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
   function addLine(name: string, fields: Partial<BillingItem>) {
     setItems((prev) => {
       const base = prev.filter((i) => i.name.trim() || i.description.trim() || Number(i.unit_price));
-      return addOrIncrement(base, name, (i) => ({ ...emptyItem(i), name, ...fields }));
+      return addOrIncrement(base, name, (i) => editorItem({ ...emptyItem(i), name, ...fields }));
     });
   }
 
@@ -447,14 +477,18 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
                 onAdd={addFromCatalog}
                 onAddCustom={addCustomLine}
               />
-              <Button type="button" variant="outline" size="sm" onClick={() => setItems((p) => [...p, emptyItem(p.length)])}>
+              <Button type="button" variant="outline" size="sm" onClick={() => setItems((p) => [...p, editorItem(emptyItem(p.length))])}>
                 <Plus className="h-3.5 w-3.5 mr-1" /> One-time item
               </Button>
             </div>
           </div>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+            if (over) setItems((prev) => reorderBillingItems(prev, String(active.id), String(over.id)));
+          }}>
+          <SortableContext items={items.map((it) => it.dragId)} strategy={verticalListSortingStrategy}>
           <div className="space-y-2">
             {items.map((it, idx) => (
-              <div key={idx} className="rounded-md border p-2 space-y-2">
+              <SortableItem key={it.dragId} id={it.dragId} index={idx}>
                 {it.photo_path && (
                   <div className="flex items-center gap-2">
                     <ProductPhotoThumb path={it.photo_path} alt={it.name || "Item photo"} className="h-12 w-12" />
@@ -523,9 +557,11 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
                     </Button>
                   </div>
                 </div>
-              </div>
+              </SortableItem>
             ))}
           </div>
+          </SortableContext>
+          </DndContext>
         </div>
 
         {/* Document discounts */}

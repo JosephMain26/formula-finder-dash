@@ -22,13 +22,13 @@ export const getPublicDocument = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await (supabaseAdmin as any)
       .from("billing_documents")
-      .select(SAFE_COLUMNS)
+      .select(`${SAFE_COLUMNS}, photos`)
       .eq("share_token", data.token)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!row) return { ok: false as const, reason: "not_found" as const };
     // The job id stays on the server; only the linked job's deposit status is shared.
-    const { job_id, ...doc } = row as Record<string, any>;
+    const { job_id, photos, ...doc } = row as Record<string, any>;
     let job_deposit: { deposit_received: boolean; deposit_amount: number; deposit_date: string | null } | null = null;
     if (job_id) {
       const { data: job } = await (supabaseAdmin as any)
@@ -40,6 +40,13 @@ export const getPublicDocument = createServerFn({ method: "POST" })
     if (doc.share_expires_at && new Date(doc.share_expires_at).getTime() < Date.now()) {
       return { ok: false as const, reason: "expired" as const };
     }
+    const photo_urls = (await Promise.all(
+      (Array.isArray(photos) ? photos : []).filter((path): path is string => typeof path === "string" && !!path)
+        .map(async (path) => {
+          const { data: signed } = await supabaseAdmin.storage.from("check-photos").createSignedUrl(path, 3600);
+          return signed?.signedUrl || "";
+        }),
+    )).filter(Boolean);
     const { data: items } = await (supabaseAdmin as any)
       .from("billing_items")
       .select("id, item_name, description, qty, unit_price, discount_type, discount_value, sort_order, photo_path")
@@ -56,7 +63,7 @@ export const getPublicDocument = createServerFn({ method: "POST" })
         return { ...rest, photo_url };
       }),
     );
-    return { ok: true as const, doc, items: rows, job_deposit };
+    return { ok: true as const, doc, items: rows, job_deposit, photo_urls };
   });
 
 const SENDER_DOMAIN = "notify.gedatajob.com";

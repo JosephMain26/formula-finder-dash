@@ -12,6 +12,7 @@
 - [x] Run affected tests and check the automatic build; registry dependencies scan clean and official xlsx archive is version 0.20.3.
 
 # Estimates & invoices: sender, map, deposits
+- [x] Handle-only line-item reordering and signed attachment photos on the public document link; production build and all 124 tests pass.
 - [x] Sender company profiles with per-document snapshot.
 - [x] Map of the job address on the document and share page.
 - [x] Deposits: request, record, sync with the linked job, carry to invoice.

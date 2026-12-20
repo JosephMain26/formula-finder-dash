@@ -65,6 +65,7 @@ function SignPage() {
   const [doc, setDoc] = useState<PublicDoc | null>(null);
   const [items, setItems] = useState<BillingItem[]>([]);
   const [itemPhotos, setItemPhotos] = useState<Record<string, string>>({});
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [jobDeposit, setJobDeposit] = useState<JobDeposit | null>(null);
   const [fullName, setFullName] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
@@ -75,6 +76,7 @@ function SignPage() {
       const res = await getPublicDocument({ data: { token } });
       if (!res.ok) { setReason(res.reason); setState("error"); return; }
       setDoc(res.doc as PublicDoc);
+      setPhotoUrls(res.photo_urls);
       setJobDeposit(res.job_deposit);
       setItems((res.items as any[]).map((i) => ({
         id: i.id, name: i.item_name || "", description: i.description, qty: Number(i.qty), unit_price: Number(i.unit_price),
@@ -216,6 +218,18 @@ function SignPage() {
 
             {doc.notes && <div><div className="text-xs text-muted-foreground">Notes</div><p>{doc.notes}</p></div>}
             {doc.terms && <div><div className="text-xs text-muted-foreground">Terms</div><p>{doc.terms}</p></div>}
+            {photoUrls.length > 0 && (
+              <div>
+                <div className="text-xs text-muted-foreground mb-1">Photos</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {photoUrls.map((url, index) => (
+                    <a key={url} href={url} target="_blank" rel="noreferrer" aria-label={`Open attachment ${index + 1} full size`}>
+                      <img src={url} alt={`Attachment ${index + 1}`} loading="lazy" className="h-24 w-full rounded border object-cover bg-muted" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
