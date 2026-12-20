@@ -9,12 +9,9 @@ import {
   type Job,
 } from "@/lib/automationEngine";
 
-const SENDER_DOMAIN = "notify.gedatajob.com";
-const FROM_ADDRESS = `Automations <reports@${SENDER_DOMAIN}>`;
-
 async function queueEmail(admin: any, to: string, subject: string, html: string) {
   await (await import("@/lib/emailQueue.server")).queueAppEmail(admin, {
-    to, subject, html, label: "automation", fromName: "Automations",
+    to, subject, html, label: "automation",
     idempotencyKey: `automation-${to}-${Date.now()}`,
   });
 }

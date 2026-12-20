@@ -2,9 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-const SENDER_DOMAIN = "notify.gedatajob.com";
-const FROM_ADDRESS = `Automations <reports@${SENDER_DOMAIN}>`;
-
 const EmailSchema = z.object({
   to: z.string().email(),
   subject: z.string().min(1).max(300),
@@ -19,7 +16,7 @@ export const sendAutomationEmail = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { queueAppEmail } = await import("./emailQueue.server");
     await queueAppEmail(supabaseAdmin, {
-      to: data.to, subject: data.subject, html: data.html, label: "automation", fromName: "Automations",
+      to: data.to, subject: data.subject, html: data.html, label: "automation",
       idempotencyKey: `automation-${data.to}-${Date.now()}`,
     });
     return { ok: true };

@@ -496,7 +496,6 @@ export async function emailPriceAlerts(expenseId: string, alerts: PriceAlertDeta
     html,
     label: "price_alert",
     idempotencyKey: `price-alerts-${expenseId}-${to}`,
-    fromName: "Price alerts",
   });
 }
 

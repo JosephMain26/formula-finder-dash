@@ -66,9 +66,6 @@ export const getPublicDocument = createServerFn({ method: "POST" })
     return { ok: true as const, doc, items: rows, job_deposit, photo_urls };
   });
 
-const SENDER_DOMAIN = "notify.gedatajob.com";
-const FROM_ADDRESS = `Estimates <reports@${SENDER_DOMAIN}>`;
-
 /** Client-side approval: records name, drawn signature, IP, time and device. */
 export const signDocument = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => SignSchema.parse(input))
@@ -174,7 +171,7 @@ export const signDocument = createServerFn({ method: "POST" })
         });
         for (const to of emails) {
           await (await import("@/lib/emailQueue.server")).queueAppEmail(supabaseAdmin, {
-            to, subject, html, label: "estimate_approved", fromName: "Estimates",
+            to, subject, html, label: "estimate_approved",
             idempotencyKey: `estimate-approved-${doc.id}-${to}`,
           });
         }

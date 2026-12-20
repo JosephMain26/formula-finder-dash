@@ -13,9 +13,6 @@ import type { Tables } from "@/integrations/supabase/types";
 
 type Job = Tables<"jobs">;
 
-const SENDER_DOMAIN = "notify.gedatajob.com";
-const FROM_ADDRESS = `Reports <reports@${SENDER_DOMAIN}>`;
-
 type Schedule = {
   freq?: "daily" | "weekly" | "monthly";
   weekday?: number; // 0=Sun..6=Sat
@@ -145,7 +142,7 @@ async function resolveTechEmails(admin: any): Promise<Map<string, string>> {
 
 async function sendEmail(admin: any, to: string, subject: string, html: string, autoId: string) {
   await (await import("@/lib/emailQueue.server")).queueAppEmail(admin, {
-    to, subject, html, label: "scheduled_report", fromName: "Reports",
+    to, subject, html, label: "scheduled_report",
     idempotencyKey: `report-${autoId}-${to}-${Date.now()}`,
   });
 }

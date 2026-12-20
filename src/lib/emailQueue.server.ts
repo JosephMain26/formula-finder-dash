@@ -1,4 +1,5 @@
 import { randomBytes } from "crypto";
+import { EMAIL_SENDER_NAME } from "./emailSender";
 
 const SENDER_DOMAIN = "notify.gedatajob.com";
 
@@ -21,7 +22,7 @@ export function htmlToText(html: string): string {
  */
 export async function queueAppEmail(
   admin: any,
-  opts: { to: string; subject: string; html: string; label: string; idempotencyKey: string; fromName?: string },
+  opts: { to: string; subject: string; html: string; label: string; idempotencyKey: string },
 ): Promise<boolean> {
   const to = opts.to.trim().toLowerCase();
   if (!to) return false;
@@ -48,7 +49,7 @@ export async function queueAppEmail(
     queue_name: "transactional_emails",
     payload: {
       to,
-      from: `${opts.fromName ?? "Alerts"} <reports@${SENDER_DOMAIN}>`,
+      from: `${EMAIL_SENDER_NAME} <reports@${SENDER_DOMAIN}>`,
       sender_domain: SENDER_DOMAIN,
       subject: opts.subject,
       html: opts.html,

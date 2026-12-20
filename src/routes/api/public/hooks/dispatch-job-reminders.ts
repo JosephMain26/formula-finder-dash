@@ -1,9 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 
-const SENDER_DOMAIN = "notify.gedatajob.com";
-const FROM_ADDRESS = `Reminders <reminders@${SENDER_DOMAIN}>`;
-
 // Dispatcher route called by pg_cron every few minutes. Finds jobs whose
 // scheduled time is within their lead window, sends configured reminders,
 // and marks them notified.
@@ -70,7 +67,7 @@ export const Route = createFileRoute("/api/public/hooks/dispatch-job-reminders")
                     continue;
                   }
                   await (await import("@/lib/emailQueue.server")).queueAppEmail(admin, {
-                    to: recipient, subject, html, label: "job_reminder", fromName: "Reminders",
+                    to: recipient, subject, html, label: "job_reminder",
                     idempotencyKey: `reminder-${(job as any).id}-${ch}-${leadMin}-${Date.now()}`,
                   });
                   await admin.from("notification_log").insert({ job_id: (job as any).id, channel: ch, status: "queued" });
