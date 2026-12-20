@@ -161,20 +161,20 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
           <AddressMap address={doc.client_address} />
 
           <div className="overflow-x-auto print:overflow-visible">
-<table className="w-full text-sm">
+<table className="w-full table-fixed text-sm">
             <thead>
               <tr className="border-b text-xs text-muted-foreground">
-                <th className="text-left py-1">Item</th>
-                <th className="text-right py-1">Qty</th>
-                <th className="text-right py-1">Unit</th>
-                <th className="text-right py-1">Discount</th>
-                <th className="text-right py-1">Amount</th>
+                <th className="py-1 pr-2 text-left align-top">Item</th>
+                <th className="w-10 py-1 pl-3 text-right align-top whitespace-nowrap sm:w-12">Qty</th>
+                <th className="w-20 py-1 pl-3 text-right align-top whitespace-nowrap sm:w-24">Unit</th>
+                <th className="w-20 py-1 pl-3 text-right align-top whitespace-nowrap sm:w-24">Discount</th>
+                <th className="w-24 py-1 pl-4 text-right align-top whitespace-nowrap sm:w-28">Amount</th>
               </tr>
             </thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id} className="border-b last:border-0">
-                  <td className="py-1">
+                  <td className="py-1 pr-2 align-top break-words">
                     <div className="flex items-center gap-2">
                       {i.photo_path && <ProductPhotoThumb path={i.photo_path} alt={i.name || "Item photo"} className="h-12 w-12" />}
                       <div className="min-w-0">
@@ -183,10 +183,10 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
                       </div>
                     </div>
                   </td>
-                  <td className="py-1 text-right">{i.qty}</td>
-                  <td className="py-1 text-right">{money(i.unit_price)}</td>
-                  <td className="py-1 text-right">{itemDiscount(i) ? `-${money(itemDiscount(i))}` : "—"}</td>
-                  <td className="py-1 text-right">{money(itemGross(i) - itemDiscount(i))}</td>
+                  <td className="py-1 pl-3 text-right align-top tabular-nums whitespace-nowrap">{i.qty}</td>
+                  <td className="py-1 pl-3 text-right align-top tabular-nums whitespace-nowrap">{money(i.unit_price)}</td>
+                  <td className="py-1 pl-3 text-right align-top tabular-nums whitespace-nowrap">{itemDiscount(i) ? `-${money(itemDiscount(i))}` : "—"}</td>
+                  <td className="py-1 pl-4 text-right align-top tabular-nums whitespace-nowrap">{money(itemGross(i) - itemDiscount(i))}</td>
                 </tr>
               ))}
             </tbody>
