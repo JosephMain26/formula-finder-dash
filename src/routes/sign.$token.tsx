@@ -172,9 +172,8 @@ function SignPage() {
               <thead>
                 <tr className="border-b text-xs text-muted-foreground">
                   <th className="py-1 pr-2 text-left align-top">Item</th>
-                  <th className="w-10 py-1 pl-3 text-right align-top whitespace-nowrap sm:w-12">Qty</th>
-                  <th className="w-20 py-1 pl-3 text-right align-top whitespace-nowrap sm:w-24">Unit</th>
-                  <th className="w-24 py-1 pl-4 text-right align-top whitespace-nowrap sm:w-28">Amount</th>
+                  <th className="w-12 py-1 pl-3 text-right align-top whitespace-nowrap">Qty</th>
+                  <th className="w-28 py-1 pl-4 text-right align-top whitespace-nowrap">Amount</th>
                 </tr>
               </thead>
               <tbody>
@@ -188,11 +187,12 @@ function SignPage() {
                         <div className="min-w-0">
                           <div className="font-medium">{i.name || i.description || "—"}</div>
                           {i.name && i.description && <div className="text-xs text-muted-foreground">{i.description}</div>}
+                          {i.qty > 1 && <div className="text-xs text-muted-foreground">{i.qty} × {money(i.unit_price)}</div>}
+                          {itemDiscount(i) > 0 && <div className="text-xs text-muted-foreground">Discount −{money(itemDiscount(i))}</div>}
                         </div>
                       </div>
                     </td>
                     <td className="py-1 pl-3 text-right align-top tabular-nums whitespace-nowrap">{i.qty}</td>
-                    <td className="py-1 pl-3 text-right align-top tabular-nums whitespace-nowrap">{money(i.unit_price)}</td>
                     <td className="py-1 pl-4 text-right align-top tabular-nums whitespace-nowrap">{money(itemGross(i) - itemDiscount(i))}</td>
                   </tr>
                 ))}
