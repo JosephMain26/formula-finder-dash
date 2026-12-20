@@ -14,6 +14,7 @@ import { loadCustomFields, loadStatuses, type CustomField, type StatusDef } from
 import { SendMessageDialog } from "@/components/SendMessageDialog";
 import { formatLocalDate } from "@/lib/utils";
 import { jobCity, jobZip } from "@/lib/addressParts";
+import { doubleTap, singleClickLater, DOUBLE_TAP_ROW } from "@/lib/doubleTap";
 
 type Job = Tables<"jobs">;
 
@@ -44,6 +45,8 @@ export function JobsTable({ jobs, onJobsChanged, visibleColumns, selectedIds, on
   const [customFields, setCustomFields] = useState<CustomField[]>([]);
   const [statusOptions, setStatusOptions] = useState<string[]>(["Pending","In Progress","Completed","Cancelled"]);
   const [clientNames, setClientNames] = useState<Record<string, string>>({});
+  const [editJob, setEditJob] = useState<Job | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
 
   useEffect(() => {
     loadCustomFields().then((f) => setCustomFields(f.filter((x) => x.visibleInTable)));
@@ -93,6 +96,7 @@ export function JobsTable({ jobs, onJobsChanged, visibleColumns, selectedIds, on
   }
 
   return (
+    <>
     <div className="rounded-lg border overflow-x-auto -mx-1 sm:mx-0">
       <Table className="min-w-[900px]">
         <TableHeader>
@@ -135,7 +139,12 @@ export function JobsTable({ jobs, onJobsChanged, visibleColumns, selectedIds, on
         </TableHeader>
         <TableBody>
           {jobs.map((job) => (
-            <TableRow key={job.id} data-state={selectionEnabled && selectedIds!.has(job.id) ? "selected" : undefined}>
+            <TableRow
+              key={job.id}
+              data-state={selectionEnabled && selectedIds!.has(job.id) ? "selected" : undefined}
+              {...doubleTap(() => { setEditJob(job); setEditOpen(true); })}
+              className={DOUBLE_TAP_ROW}
+            >
               {selectionEnabled && (
                 <TableCell>
                   <Checkbox
@@ -182,7 +191,18 @@ export function JobsTable({ jobs, onJobsChanged, visibleColumns, selectedIds, on
               {show("client") && (
                 <TableCell className="text-sm">
                   {(job as any).client_id && clientNames[(job as any).client_id] ? (
-                    <a href={`/clients?highlight=${(job as any).client_id}`} className="text-primary hover:underline">
+                    <a
+                      href={`/clients?highlight=${(job as any).client_id}`}
+                      className="text-primary hover:underline"
+                      data-double-tap-ok
+                      onClick={(e) => {
+                        // Wait a moment so a double-tap on the name can open the job instead.
+                        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                        e.preventDefault();
+                        const href = e.currentTarget.href;
+                        singleClickLater(() => window.location.assign(href));
+                      }}
+                    >
                       {clientNames[(job as any).client_id]}
                     </a>
                   ) : "—"}
@@ -315,5 +335,17 @@ export function JobsTable({ jobs, onJobsChanged, visibleColumns, selectedIds, on
         </TableBody>
       </Table>
     </div>
+    {/* Opened by double-click / double-tap on a row: the same edit form as the pencil. */}
+    {editJob && (
+      <JobDialog
+        key={editJob.id}
+        job={editJob}
+        onJobSaved={onJobsChanged}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        trigger={<span className="hidden" />}
+      />
+    )}
+    </>
   );
 }

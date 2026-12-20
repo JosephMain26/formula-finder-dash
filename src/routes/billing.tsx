@@ -26,6 +26,7 @@ import {
 } from "@/lib/billing";
 import { JobDialog } from "@/components/AddJobDialog";
 import { docToJobPrefill } from "@/lib/jobDocLink";
+import { doubleTap, openRowEditor, singleClickLater, DOUBLE_TAP_ROW } from "@/lib/doubleTap";
 
 /** Documents where the user answered "Not now" to "Create a job for this …?". */
 const JOB_PROMPT_DISMISSED_KEY = "billing.jobPromptDismissed";
@@ -260,7 +261,7 @@ function BillingPage() {
           kind={kind}
           doc={d}
           onSaved={handleAfterSave}
-          trigger={<Button variant="ghost" size="icon" className="h-7 w-7" title="Edit"><Pencil className="h-3.5 w-3.5" /></Button>}
+          trigger={<Button variant="ghost" size="icon" className="h-7 w-7" title="Edit" data-row-edit><Pencil className="h-3.5 w-3.5" /></Button>}
         />
         <Button variant="ghost" size="icon" className="h-7 w-7" title="Share (email / link / PDF)" onClick={() => setShareDoc(d)}>
           <Share2 className="h-3.5 w-3.5" />
@@ -322,10 +323,11 @@ function BillingPage() {
             {/* Phones: one card per document; tapping it opens the document. */}
             <div className="space-y-2 md:hidden">
               {rows.map((d) => (
-                <div key={d.id} className="rounded-lg border bg-card">
+                <div key={d.id} {...doubleTap(openRowEditor)} className={`${DOUBLE_TAP_ROW} rounded-lg border bg-card`}>
                   <button
                     type="button"
-                    onClick={() => setViewDoc(d)}
+                    data-double-tap-ok
+                    onClick={() => singleClickLater(() => setViewDoc(d))}
                     className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-3 text-left"
                   >
                     <div className="min-w-0">
@@ -362,7 +364,7 @@ function BillingPage() {
                 </TableHeader>
                 <TableBody>
                   {rows.map((d) => (
-                    <TableRow key={d.id}>
+                    <TableRow key={d.id} {...doubleTap(openRowEditor)} className={DOUBLE_TAP_ROW}>
                       <TableCell className="font-medium">{d.doc_number}</TableCell>
                       <TableCell className="text-sm">
                         {d.client_name || "—"}

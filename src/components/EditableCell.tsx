@@ -70,6 +70,7 @@ export function EditableCell({
   if (!editing) {
     return (
       <div
+        data-no-double-tap
         onDoubleClick={() => setEditing(true)}
         className={`cursor-text select-none ${align === "right" ? "text-right" : ""} ${className ?? ""}`}
         title="Double-click to edit"

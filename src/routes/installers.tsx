@@ -14,6 +14,7 @@ import { W9Field } from "@/components/W9Field";
 import { useW9Review, W9ReviewLayout, W9DetailsFields } from "@/components/W9Review";
 import { mergeEmptyFields, type W9Parsed } from "@/lib/w9";
 import { MobileContactCards, type MobileContactCardItem } from "@/components/MobileContactCards";
+import { doubleTap, openRowEditor, DOUBLE_TAP_ROW } from "@/lib/doubleTap";
 
 type Installer = {
   id: string;
@@ -121,7 +122,7 @@ function InstallersPage() {
                   </TableHeader>
                   <TableBody>
                     {installers.map((inst) => (
-                      <TableRow key={inst.id}>
+                      <TableRow key={inst.id} {...doubleTap(openRowEditor)} className={DOUBLE_TAP_ROW}>
                         <TableCell className="font-medium">
                           <span>{inst.name}</span>
                           {inst.w9_path && <Badge variant="secondary" className="text-[10px] ml-2">W9 on file</Badge>}
@@ -212,11 +213,11 @@ function InstallerDialog({ installer, onSaved, trigger = "icon" }: { installer?:
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {isEdit ? trigger === "edit" ? (
-          <Button type="button" variant="outline" className="min-h-11 flex-1"><Pencil className="h-4 w-4" /> Edit</Button>
+          <Button type="button" variant="outline" className="min-h-11 flex-1" data-row-edit><Pencil className="h-4 w-4" /> Edit</Button>
         ) : trigger === "upload" ? (
           <Button type="button" variant="outline" className="min-h-11 flex-1"><Upload className="h-4 w-4" /> Upload W-9</Button>
         ) : (
-          <Button variant="ghost" size="icon"><Pencil className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" data-row-edit><Pencil className="h-4 w-4" /></Button>
         ) : (
           <Button><Plus className="h-4 w-4 mr-2" /> Add Installer</Button>
         )}

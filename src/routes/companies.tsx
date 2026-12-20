@@ -16,6 +16,7 @@ import { useW9Review, W9ReviewLayout, W9DetailsFields } from "@/components/W9Rev
 import { mergeEmptyFields, type W9Parsed } from "@/lib/w9";
 import type { Tables } from "@/integrations/supabase/types";
 import { MobileContactCards, type MobileContactCardItem } from "@/components/MobileContactCards";
+import { doubleTap, openRowEditor, DOUBLE_TAP_ROW } from "@/lib/doubleTap";
 import { summarizeByMarketer } from "@/lib/marketerBalance";
 import { loadPartsCharges, type PartsCharge } from "@/lib/partsCharges";
 
@@ -193,7 +194,7 @@ function CompaniesPage() {
                   </TableHeader>
                   <TableBody>
                     {filtered.map((company) => (
-                      <TableRow key={company.id}>
+                      <TableRow key={company.id} {...doubleTap(openRowEditor)} className={DOUBLE_TAP_ROW}>
                         <TableCell className="font-medium">
                           <span>{company.company_name}</span>
                           {company.w9_path && <Badge variant="secondary" className="text-[10px] ml-2">W9 on file</Badge>}
@@ -297,11 +298,11 @@ function CompanyDialog({ company, onSaved, trigger = "icon" }: { company?: Compa
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {isEdit ? trigger === "edit" ? (
-          <Button type="button" variant="outline" className="min-h-11 flex-1"><Pencil className="h-4 w-4" /> Edit</Button>
+          <Button type="button" variant="outline" className="min-h-11 flex-1" data-row-edit><Pencil className="h-4 w-4" /> Edit</Button>
         ) : trigger === "upload" ? (
           <Button type="button" variant="outline" className="min-h-11 flex-1"><Upload className="h-4 w-4" /> Upload W-9</Button>
         ) : (
-          <Button variant="ghost" size="icon"><Pencil className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" data-row-edit><Pencil className="h-4 w-4" /></Button>
         ) : (
           <Button><Plus className="h-4 w-4 mr-2" /> Add Marketer</Button>
         )}

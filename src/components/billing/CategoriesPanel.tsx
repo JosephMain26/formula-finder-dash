@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { doubleTap, openRowEditor, DOUBLE_TAP_ROW } from "@/lib/doubleTap";
 import {
   categoryLabel, createProductCategory, deleteProductCategory, loadProductCategories, loadProducts,
   updateProductCategory, type ProductCategory,
@@ -85,7 +86,7 @@ export function CategoriesPanel({ onChanged }: Props) {
   function row(c: ProductCategory, isSub: boolean) {
     const count = counts[c.id] ?? 0;
     return (
-      <div key={c.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 ${isSub ? "pl-8 text-sm" : "font-medium"}`}>
+      <div key={c.id} {...doubleTap(openRowEditor)} className={`${DOUBLE_TAP_ROW} grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 ${isSub ? "pl-8 text-sm" : "font-medium"}`}>
         {renamingId === c.id ? (
           <Input
             autoFocus
@@ -109,7 +110,7 @@ export function CategoriesPanel({ onChanged }: Props) {
             </>
           ) : (
             <>
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Rename ${c.name}`} onClick={() => { setRenamingId(c.id); setRenameValue(c.name); }}>
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Rename ${c.name}`} data-row-edit onClick={() => { setRenamingId(c.id); setRenameValue(c.name); }}>
                 <Pencil className="h-3.5 w-3.5" />
               </Button>
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Delete ${c.name}`} onClick={() => removeCategory(c)}>

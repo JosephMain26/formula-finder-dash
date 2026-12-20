@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { money } from "@/lib/reportSpec";
 import { ChevronDown, ExternalLink, Mail, Phone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { doubleTap, openRowEditor, DOUBLE_TAP_ROW } from "@/lib/doubleTap";
 
 export type MobileContactDetail = {
   label: string;
@@ -73,9 +74,10 @@ export function MobileContactCards({ items }: { items: MobileContactCardItem[] }
       {items.map((item) => {
         const open = openId === item.id;
         return (
-          <section key={item.id} className="overflow-hidden rounded-lg border bg-card">
+          <section key={item.id} {...doubleTap(openRowEditor)} className={cn(DOUBLE_TAP_ROW, "overflow-hidden rounded-lg border bg-card")}>
             <button
               type="button"
+              data-double-tap-ok
               className="min-h-11 w-full px-4 py-3 text-left"
               onClick={() => setOpenId(open ? null : item.id)}
               aria-expanded={open}
@@ -109,8 +111,9 @@ export function MobileContactCards({ items }: { items: MobileContactCardItem[] }
               {item.balance !== undefined && item.balanceKind && <Balance value={item.balance} kind={item.balanceKind} />}
             </button>
 
-            {open && (
-              <div id={`contact-details-${item.id}`} className="space-y-3 border-t bg-muted/20 px-4 py-4">
+            {/* Always mounted (hidden when closed) so a double-tap can reach the Edit button. */}
+            {(
+              <div id={`contact-details-${item.id}`} className={cn("space-y-3 border-t bg-muted/20 px-4 py-4", !open && "hidden")}>
                 <div className="space-y-2 text-sm">
                   {item.email && (
                     <a href={`mailto:${item.email}`} className="flex min-h-11 items-center gap-2 break-all text-primary">

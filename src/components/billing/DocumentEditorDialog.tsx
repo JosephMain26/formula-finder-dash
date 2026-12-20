@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
+import { doubleTap, DOUBLE_TAP_ROW } from "@/lib/doubleTap";
 import { Plus, Trash2, BookmarkPlus, UserPlus, X, ChevronsUpDown, GripVertical } from "lucide-react";
 import { computeDeposit, type DepositType } from "@/lib/deposit";
 import { ProductPhotoThumb } from "./ProductPhotoThumb";
@@ -43,7 +44,8 @@ function SortableItem({ id, index, children }: { id: string; index: number; chil
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`relative rounded-md border p-2 space-y-2 ${isDragging ? "z-10 bg-background shadow-lg" : ""}`}>
+      {...doubleTap((row) => row.querySelector<HTMLElement>("[data-line-name]")?.focus())}
+      className={`${DOUBLE_TAP_ROW} relative rounded-md border p-2 space-y-2 ${isDragging ? "z-10 bg-background shadow-lg" : ""}`}>
       <Button ref={setActivatorNodeRef} type="button" variant="ghost" size="icon"
         className="h-10 w-10 touch-none cursor-grab active:cursor-grabbing"
         aria-label={`Reorder line item ${index + 1}`} {...attributes} {...listeners}>
@@ -503,6 +505,7 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
                   <div className="col-span-12 sm:col-span-6">
                     <Label className="text-[10px] text-muted-foreground">Item name</Label>
                     <Input
+                      data-line-name
                       placeholder="e.g. Torsion spring"
                       value={it.name}
                       onChange={(e) => updateItem(idx, { name: e.target.value })}

@@ -14,6 +14,7 @@ import { useW9Review, W9ReviewLayout, W9DetailsFields } from "@/components/W9Rev
 import { mergeEmptyFields, type W9Parsed } from "@/lib/w9";
 import { toast } from "sonner";
 import { MobileContactCards, type MobileContactCardItem } from "@/components/MobileContactCards";
+import { doubleTap, openRowEditor, DOUBLE_TAP_ROW } from "@/lib/doubleTap";
 import { summarizeByTech } from "@/lib/techReport";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -161,7 +162,7 @@ function TechniciansPage() {
                   </TableHeader>
                   <TableBody>
                     {technicians.map((tech) => (
-                      <TableRow key={tech.id}>
+                      <TableRow key={tech.id} {...doubleTap(openRowEditor)} className={DOUBLE_TAP_ROW}>
                         <TableCell className="font-medium">
                           <span>{tech.tech_name}</span>
                           {tech.w9_path && <Badge variant="secondary" className="text-[10px] ml-2">W9 on file</Badge>}
@@ -298,11 +299,11 @@ function TechnicianDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         {isEdit ? trigger === "edit" ? (
-          <Button type="button" variant="outline" className="min-h-11 flex-1"><Pencil className="h-4 w-4" /> Edit</Button>
+          <Button type="button" variant="outline" className="min-h-11 flex-1" data-row-edit><Pencil className="h-4 w-4" /> Edit</Button>
         ) : trigger === "upload" ? (
           <Button type="button" variant="outline" className="min-h-11 flex-1"><Upload className="h-4 w-4" /> Upload W-9</Button>
         ) : (
-          <Button variant="ghost" size="icon"><Pencil className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" data-row-edit><Pencil className="h-4 w-4" /></Button>
         ) : (
           <Button><Plus className="h-4 w-4 mr-2" /> Add Technician</Button>
         )}
