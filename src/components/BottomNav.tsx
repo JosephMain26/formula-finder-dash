@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ThemePicker } from "@/components/theme/ThemeControls";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { LogOut, MoreHorizontal, Plus } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -211,6 +212,11 @@ export function BottomNav() {
               })}
             </div>
           )}
+
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">Theme</span>
+            <ThemePicker className="min-w-0" />
+          </div>
 
           <button
             type="button"

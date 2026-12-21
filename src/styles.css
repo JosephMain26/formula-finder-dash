@@ -116,6 +116,8 @@
   --sidebar-ring: hsl(219 85% 58%);
 }
 
+/* Screen only: anything printed (estimates, invoices, reports) always uses the light values. */
+@media screen {
 .dark {
   --background: hsl(242 50% 11%);
   --foreground: hsl(231 33% 96%);
@@ -149,6 +151,11 @@
   --sidebar-accent-foreground: hsl(0 0% 100%);
   --sidebar-border: hsl(0 0% 100% / 0.12);
   --sidebar-ring: hsl(219 85% 58%);
+  --success: oklch(0.72 0.17 150);
+  --success-foreground: oklch(0.2 0.04 150);
+  --warning: oklch(0.8 0.15 80);
+  --warning-foreground: oklch(0.25 0.05 80);
+}
 }
 
 /* Jobz Track brand: one highlight per screen (a progress bar), never buttons or text. */
@@ -157,25 +164,45 @@
 }
 
 /* Status pills: the same five tones everywhere. */
+/* On dark surfaces the pastel fills glare and navy disappears, so each tone has a dark twin. */
 @utility status-new {
   background-color: #e8f0fe;
   color: #2563eb;
+  &:is(.dark *) {
+    background-color: rgb(59 123 239 / 0.22);
+    color: #a9c4ff;
+  }
 }
 @utility status-progress {
   background-color: #1e1b4b;
   color: #ffffff;
+  &:is(.dark *) {
+    background-color: #4f46e5;
+  }
 }
 @utility status-done {
   background-color: #ddf8f3;
   color: #0f766e;
+  &:is(.dark *) {
+    background-color: rgb(45 212 191 / 0.16);
+    color: #5eead4;
+  }
 }
 @utility status-pending {
   background-color: #fef0c7;
   color: #b54708;
+  &:is(.dark *) {
+    background-color: rgb(245 158 11 / 0.18);
+    color: #fcd34d;
+  }
 }
 @utility status-danger {
   background-color: #fee4e2;
   color: #b42318;
+  &:is(.dark *) {
+    background-color: rgb(240 68 56 / 0.2);
+    color: #fda29b;
+  }
 }
 
 @layer base {
@@ -194,6 +221,28 @@
   h3 {
     font-family: var(--font-display);
   }
+}
+
+/* Charts: axis text, grid lines, hover band and tooltip follow the theme. */
+.recharts-cartesian-axis-tick-value {
+  fill: var(--muted-foreground);
+}
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line,
+.recharts-cartesian-grid line {
+  stroke: var(--muted-foreground);
+}
+.recharts-tooltip-cursor {
+  fill: var(--muted);
+}
+.recharts-default-tooltip {
+  background-color: var(--popover) !important;
+  border-color: var(--border) !important;
+  border-radius: 0.5rem;
+  color: var(--popover-foreground);
+}
+.recharts-pie .recharts-sector {
+  stroke: var(--card);
 }
 
 /* ---- Phones and tablets ---- */

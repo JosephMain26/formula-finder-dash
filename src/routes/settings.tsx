@@ -23,6 +23,7 @@ import { UsersManager } from "@/components/UsersManager";
 import { AIRuleBuilder } from "@/components/settings/AIRuleBuilder";
 import { AutomationCenter } from "@/components/settings/AutomationCenter";
 import { MyProfileCard } from "@/components/MyProfileCard";
+import { AppearanceCard } from "@/components/theme/ThemeControls";
 import { DeleteAccountCard } from "@/components/DeleteAccountCard";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
@@ -297,6 +298,7 @@ function SettingsPage() {
           <TabsContent value="profile" className="mt-4">
             <MyProfileCard />
             <div className="mt-4 space-y-3">
+              <AppearanceCard />
               <DeleteAccountCard />
               <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
                 <Link to="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">Privacy Policy</Link>

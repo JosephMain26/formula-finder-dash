@@ -5,6 +5,7 @@ import { isActivePath, sidebarNav } from "@/lib/navItems";
 import { useBelowLg } from "@/hooks/use-below-lg";
 import { AlertsBell } from "@/components/AlertsBell";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ThemePicker } from "@/components/theme/ThemeControls";
 import { cn } from "@/lib/utils";
 
 /** Desktop navigation (lg and up). Phones and tablets use the bottom bar instead. */
@@ -42,6 +43,10 @@ export function AppSidebar() {
       <div className="border-t border-sidebar-border p-2">
         {/* Below lg the home header shows the bell, so only one of the two is ever mounted. */}
         {!belowLg && <AlertsBell variant="sidebar" />}
+        <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm font-medium">
+          <span className="opacity-[0.72]">Theme</span>
+          <ThemePicker tone="sidebar" labels={false} />
+        </div>
         <button
           type="button"
           onClick={() => void signOut()}

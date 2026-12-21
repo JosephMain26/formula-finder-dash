@@ -8,6 +8,8 @@ import { BottomNav, useShowBottomNav } from "@/components/BottomNav";
 import { AppSidebar } from "@/components/AppSidebar";
 import { cn } from "@/lib/utils";
 import { setupServiceWorker } from "@/lib/pwa";
+import { ThemeSync } from "@/components/theme/ThemeControls";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 import appCss from "../styles.css?url";
 
@@ -82,8 +84,10 @@ export const Route = createRootRoute({
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // The theme script sets the "dark" class before React loads, so the attribute may differ from the server's.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
@@ -114,6 +118,7 @@ function RootComponent() {
   }, []);
   return (
     <AuthProvider>
+      <ThemeSync />
       <AuthGate>
         <AppFrame />
       </AuthGate>

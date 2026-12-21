@@ -50,6 +50,17 @@ type ProductInvoice = {
   unit_price: number | null;
 };
 
+/** The most recent purchase that has a price; the product list and the edit sheet both use it. */
+function latestKnownCost(rows: ProductCost[]): ProductCost | null {
+  return rows.reduce<ProductCost | null>(
+    (latest, cost) =>
+      cost.last_cost != null && (!latest || (cost.last_purchase_date || "") > (latest.last_purchase_date || ""))
+        ? cost
+        : latest,
+    null,
+  );
+}
+
 const EMPTY_FORM = { name: "", sku: "", unit_price: "", unit: "", description: "", category_id: "__none__", photo_path: null as string | null };
 
 export function ProductsPanel({ onCatalogChanged }: Props) {
@@ -287,15 +298,13 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
     (best, c) => (c.low_cost != null && (!best || Number(c.low_cost) < Number(best.low_cost)) ? c : best), null);
   const bestCurrentCost = editingCosts.reduce<ProductCost | null>(
     (best, c) => (c.last_cost != null && (!best || Number(c.last_cost) < Number(best.last_cost)) ? c : best), null);
-  const latestEditingCost = canViewCosts
-    ? editingCosts.reduce<ProductCost | null>(
-      (latest, cost) =>
-        cost.last_cost != null && (!latest || (cost.last_purchase_date || "") > (latest.last_purchase_date || ""))
-          ? cost
-          : latest,
-      null,
-    )
-    : null;
+  const latestEditingCost = canViewCosts ? latestKnownCost(editingCosts) : null;
+  // Phones (below sm) show each product as a compact row; from sm up it is the table.
+  const rowGrid = `grid-cols-[2.75rem_minmax(0,1fr)_1rem] ${
+    canViewCosts
+      ? "sm:grid-cols-[3rem_minmax(10rem,1fr)_7rem_7rem_1rem]"
+      : "sm:grid-cols-[3rem_minmax(10rem,1fr)_7rem_1rem]"
+  }`;
 
   return (
     <Card>
@@ -331,13 +340,7 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
           <p className="text-sm text-muted-foreground py-8 text-center">No matching products. Click "Add product" to create one.</p>
         ) : (
           <div className="rounded-md border divide-y">
-            <div
-              className={`grid items-center gap-2 sm:gap-3 bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground ${
-                canViewCosts
-                  ? "grid-cols-[3rem_minmax(0,1fr)_5rem_5rem_1rem] sm:grid-cols-[3rem_minmax(0,1fr)_7rem_7rem_1rem]"
-                  : "grid-cols-[3rem_minmax(0,1fr)_5rem_1rem] sm:grid-cols-[3rem_minmax(0,1fr)_7rem_1rem]"
-              }`}
-            >
+            <div className={`hidden sm:grid items-center gap-3 bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground ${rowGrid}`}>
               <span className="col-span-2">Product</span>
               {canViewCosts && <span className="text-right">My cost</span>}
               <span className="text-right">Client&apos;s price</span>
@@ -346,39 +349,43 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
             {filtered.map((p) => {
               const cat = cats.find((c) => c.id === p.category_id);
               const last = lastPurchased[p.id];
-              const latestCost = canViewCosts
-                ? (costsByProduct[p.id] || []).reduce<ProductCost | null>(
-                  (latest, cost) => !latest || (cost.last_purchase_date || "") > (latest.last_purchase_date || "") ? cost : latest,
-                  null,
-                )
-                : null;
+              const latestCost = canViewCosts ? latestKnownCost(costsByProduct[p.id] || []) : null;
+              const catName = categoryLabel(cat, cats);
               const hasClientPrice = Number(p.unit_price) !== 0;
               return (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => openProduct(p)}
-                  className={`grid w-full items-center gap-2 sm:gap-3 px-3 py-2.5 text-left hover:bg-accent/40 transition-colors ${
-                    canViewCosts
-                      ? "grid-cols-[3rem_minmax(0,1fr)_5rem_5rem_1rem] sm:grid-cols-[3rem_minmax(0,1fr)_7rem_7rem_1rem]"
-                      : "grid-cols-[3rem_minmax(0,1fr)_5rem_1rem] sm:grid-cols-[3rem_minmax(0,1fr)_7rem_1rem]"
-                  }`}
+                  className={`grid w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-accent/40 transition-colors ${rowGrid}`}
                 >
-                  <ProductPhotoThumb path={p.photo_path} alt={p.name} className="h-12 w-12" />
+                  <ProductPhotoThumb path={p.photo_path} alt={p.name} className="h-11 w-11 sm:h-12 sm:w-12" />
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-medium text-sm truncate">{p.name}</span>
-                      {p.sku && <Badge variant="secondary" className="shrink-0 text-[10px] px-1.5 py-0">SKU {p.sku}</Badge>}
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className="min-w-0 break-words text-sm font-medium line-clamp-2 sm:line-clamp-none">{p.name}</span>
+                      {p.sku && <Badge variant="secondary" className="hidden shrink-0 px-1.5 py-0 text-[10px] sm:inline-flex">SKU {p.sku}</Badge>}
                     </div>
-                    <p className="text-xs text-muted-foreground truncate">{categoryLabel(cat, cats)}</p>
+                    {/* Phones: SKU and category as plain small text, then both prices on one line. */}
+                    <p className="break-words text-xs text-muted-foreground sm:hidden">
+                      {[p.sku ? `SKU ${p.sku}` : null, catName].filter(Boolean).join(" · ")}
+                    </p>
+                    <p className="text-xs tabular-nums text-muted-foreground sm:hidden">
+                      {canViewCosts && (
+                        <>My cost <span className="text-foreground">{latestCost?.last_cost != null ? money(latestCost.last_cost) : "—"}</span> · </>
+                      )}
+                      Client&apos;s price{" "}
+                      <span className="font-semibold text-foreground">{hasClientPrice ? money(p.unit_price) : "—"}</span>
+                      {hasClientPrice && p.unit ? ` / ${p.unit}` : ""}
+                    </p>
+                    <p className="hidden text-xs text-muted-foreground truncate sm:block">{catName}</p>
                     {canViewCosts && (
-                      <p className="text-xs text-muted-foreground truncate">
+                      <p className="hidden text-xs text-muted-foreground truncate sm:block">
                         {last ? `Last purchased ${formatLocalDate(last)}` : "No purchases yet"}
                       </p>
                     )}
                   </div>
                   {canViewCosts && (
-                    <div className="text-right tabular-nums">
+                    <div className="hidden text-right tabular-nums sm:block">
                       {latestCost?.last_cost != null ? (
                         <div className="text-sm">{money(latestCost.last_cost)}</div>
                       ) : (
@@ -386,7 +393,7 @@ export function ProductsPanel({ onCatalogChanged }: Props) {
                       )}
                     </div>
                   )}
-                  <div className="text-right tabular-nums">
+                  <div className="hidden text-right tabular-nums sm:block">
                     {hasClientPrice ? (
                       <div className="text-sm font-semibold">{money(p.unit_price)}</div>
                     ) : (
