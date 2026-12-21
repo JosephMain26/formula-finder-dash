@@ -15,10 +15,10 @@ import { ExportReportDialog } from "@/components/ExportReportDialog";
 import { BulkEditBar } from "@/components/BulkEditBar";
 import { ParseMessageDialog } from "@/components/ParseMessageDialog";
 import { DateRangePresets, type DateRange } from "@/components/DateRangePresets";
-import { AnalyticsPanel } from "@/components/AnalyticsPanel";
 import { AlertsBell } from "@/components/AlertsBell";
 import { QuotesPanel, type QuotesMode } from "@/components/QuotesPanel";
 import { HomeGrid } from "@/components/home/HomeGrid";
+import { ChartWidget } from "@/components/home/ChartWidget";
 import { StatWidget } from "@/components/home/StatWidget";
 import { TodayWidget } from "@/components/home/TodayWidget";
 import { AttentionWidget } from "@/components/home/AttentionWidget";
@@ -33,9 +33,10 @@ import { loadStatuses } from "@/lib/jobSchema";
 import { followupState, isQuoteJob, loadFollowupDelay, nextFollowup, todayStr } from "@/lib/quotes";
 import { attentionCounts, type AttentionDoc } from "@/lib/homeAttention";
 import {
-  EMPTY_FILTERS, addWidget, allowedWidgets, defaultWidgets, filtersFor, isStatWidget, moveWidget, pickStartView, removeWidget,
-  resizeWidget, sanitizeFilters, sanitizeViewConfig, sanitizeWidgets, statKeyOf, widgetDef,
-  type HomeAudience, type HomeFilters, type HomeViewConfig, type WidgetId, type WidgetLayout,
+  DEFAULT_CHART, EMPTY_FILTERS, MAX_CHARTS, addChart, addWidget, allowedWidgets, canUseCharts, defaultWidgets, filtersFor,
+  isChartWidget, isStatWidget, moveWidget, pickStartView, removeWidget, resizeWidget, sanitizeFilters, sanitizeViewConfig,
+  sanitizeWidgets, setChart, statKeyOf, widgetDef,
+  type HomeAudience, type HomeFilters, type HomeViewConfig, type WidgetLayout,
 } from "@/lib/homeLayout";
 import {
   createHomeView, deleteHomeView, loadHomeViews, setDefaultHomeView, updateHomeView, type HomeView, type HomeViews,
@@ -63,6 +64,11 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 const isSortKey = (v: string): v is SortKey => SORT_OPTIONS.some((o) => o.key === v);
 const COLUMN_KEYS = new Set<string>(ALL_COLUMNS.map((c) => c.key));
 const NO_VIEWS: HomeViews = { own: [], assigned: [], team: [] };
+/**
+ * The charts this person had in the old combined Analytics widget. It kept them in their
+ * preferences, so a layout or saved view that still holds that widget is converted with these.
+ */
+const legacyCharts = () => getPref<unknown>("analytics.charts");
 
 /**
  * The page after sign-in. `jobsOnly` is the Jobs page: the same jobs table, filters and
@@ -122,7 +128,7 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
       const d = (getPref<Record<string, unknown>>("dashboard") ?? {}) as Record<string, unknown>;
       const h = (getPref<Record<string, unknown>>("home") ?? {}) as Record<string, unknown>;
       let cfg: HomeViewConfig = {
-        widgets: sanitizeWidgets(h["widgets"], audience),
+        widgets: sanitizeWidgets(h["widgets"], audience, legacyCharts()),
         filters: sanitizeFilters({
           search: d["search"], status: d["statusFilter"], tech: d["techFilter"], company: d["companyFilter"],
           jobType: d["jobTypeFilter"], paid: d["paidFilter"], sortBy: d["sortBy"], dateRange: d["dateRange"],
@@ -140,7 +146,7 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
         } catch { /* storage unavailable: keep where the person left off */ }
         const start = started ? null : pickStartView(loaded.own, loaded.assigned);
         if (start) {
-          cfg = sanitizeViewConfig(start.config, audience);
+          cfg = sanitizeViewConfig(start.config, audience, legacyCharts());
           active = start.id;
         } else if (active && !known.some((v) => v.id === active)) {
           active = null;
@@ -320,7 +326,7 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
   }
 
   function applyView(view: HomeView) {
-    applyConfig(sanitizeViewConfig(view.config, audience));
+    applyConfig(sanitizeViewConfig(view.config, audience, legacyCharts()));
     setViewId(view.id);
   }
   function applyStandard() {
@@ -363,7 +369,7 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
   function resetToAdminView() {
     const source = activeOwn?.source_view_id ? views.team.find((t) => t.id === activeOwn.source_view_id) : null;
     if (!activeOwn || !source) return;
-    const cfg = sanitizeViewConfig(source.config, audience);
+    const cfg = sanitizeViewConfig(source.config, audience, legacyCharts());
     applyConfig(cfg);
     void viewAction(async () => { await updateHomeView(activeOwn.id, { config: cfg }); }, "Reset to the admin view");
   }
@@ -428,7 +434,16 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
     </div>
   );
 
-  function renderWidget(id: WidgetId) {
+  function renderWidget(item: WidgetLayout) {
+    const id = item.id;
+    if (isChartWidget(id)) {
+      return (
+        <ChartWidget
+          jobs={sorted} spec={item.chart ?? DEFAULT_CHART} customizing={customizing}
+          onChange={(spec) => setWidgets((w) => setChart(w, id, spec))}
+        />
+      );
+    }
     const key = statKeyOf(id);
     if (key) {
       const onOpen = key === "open_jobs" ? () => openQuotes("open") : key === "quotes_given" ? () => openQuotes("quotes") : undefined;
@@ -439,8 +454,6 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
       case "attention":
         return <AttentionWidget billing={billingCounts} quotesDue={quotesDue} onOpenQuotes={() => openQuotes("quotes")} />;
       case "jobs": return jobsBoard;
-      case "analytics":
-        return <AnalyticsPanel jobs={sorted} onHide={() => setWidgets((w) => removeWidget(w, "analytics"))} />;
       default: return null;
     }
   }
@@ -448,6 +461,7 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
   const firstName = (displayName || "").trim().split(/\s+/)[0] || "";
   const dateLabel = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
   const picker = allowedWidgets(audience);
+  const chartCount = widgets.filter((w) => isChartWidget(w.id)).length;
 
   return (
     <div className="min-h-screen bg-background">
@@ -519,6 +533,17 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
                               </label>
                             );
                           })}
+                          {!stats && canUseCharts(audience) && (
+                            <Button
+                              variant="ghost" size="sm" className="-ml-2 min-h-9 w-full justify-start gap-2 px-2 font-normal"
+                              disabled={chartCount >= MAX_CHARTS}
+                              onClick={() => setWidgets((w) => addChart(w, `chart:${crypto.randomUUID()}`, audience))}
+                            >
+                              <Plus className="h-4 w-4" />
+                              <span>Chart</span>
+                              {chartCount > 0 && <span className="ml-auto text-xs text-muted-foreground">{chartCount} on the page</span>}
+                            </Button>
+                          )}
                         </div>
                       ))}
                     </div>

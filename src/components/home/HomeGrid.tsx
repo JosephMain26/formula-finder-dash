@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 type GridProps = {
   widgets: WidgetLayout[];
   customizing: boolean;
-  render: (id: WidgetId) => ReactNode;
+  render: (item: WidgetLayout) => ReactNode;
   onMove: (activeId: string, overId: string) => void;
   onResize: (id: WidgetId, w: number, h: number | null) => void;
   onRemove: (id: WidgetId) => void;
@@ -39,7 +39,7 @@ export function HomeGrid({ widgets, customizing, render, onMove, onResize, onRem
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-12">
           {widgets.map((item) => (
             <GridItem key={item.id} item={item} customizing={customizing} onResize={onResize} onRemove={onRemove}>
-              {render(item.id)}
+              {render(item)}
             </GridItem>
           ))}
         </div>
