@@ -1,23 +1,21 @@
 {
-  "name": "ExpertUS",
-  "short_name": "ExpertUS",
+  "name": "Jobz Track",
+  "short_name": "Jobz Track",
   "description": "Jobs, schedule, estimates, invoices and expenses for field service teams.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#0072d5",
-  "background_color": "#f9fafb",
+  "theme_color": "#1E1B4B",
+  "background_color": "#1E1B4B",
   "share_target": {
     "action": "/share",
     "method": "GET",
     "params": { "title": "title", "text": "text", "url": "url" }
   },
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
