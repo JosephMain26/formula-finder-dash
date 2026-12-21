@@ -234,7 +234,7 @@ export const sendTestMessage = createServerFn({ method: "POST" })
       body: new URLSearchParams({
         To: wa ? `whatsapp:${to}` : to,
         From: wa ? `whatsapp:${fromNum}` : fromNum,
-        Body: "Test message from Leadz — your phone number is connected!",
+        Body: "Test message from Jobz Track — your phone number is connected!",
       }),
     });
     if (!res.ok) {

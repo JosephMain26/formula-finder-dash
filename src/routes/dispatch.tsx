@@ -16,7 +16,7 @@ import { getMessagingReady } from "@/lib/messaging.functions";
 export const Route = createFileRoute("/dispatch")({
   head: () => ({
     meta: [
-      { title: "Messages | Leadz" },
+      { title: "Messages | Jobz Track" },
       { name: "description", content: "Two-way SMS and WhatsApp inbox to dispatch leads to technicians and subcontractors with an AI assistant." },
       { property: "og:title", content: "Messages" },
       { property: "og:description", content: "Text and WhatsApp technicians, subcontractors and partner companies from one inbox." },

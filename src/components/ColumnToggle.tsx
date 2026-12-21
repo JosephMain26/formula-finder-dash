@@ -69,11 +69,13 @@ interface ColumnToggleProps {
   onToggle: (key: ColumnKey) => void;
   onShowAll: () => void;
   onSetVisible: (keys: ColumnKey[]) => void;
+  /** False when the page restores the columns itself, so the saved template is only shown as selected. */
+  restoreOnMount?: boolean;
 }
 
 const ACTIVE_VIEW_KEY = "dashboard_active_view_id";
 
-export function ColumnToggle({ visibleColumns, onToggle, onShowAll, onSetVisible }: ColumnToggleProps) {
+export function ColumnToggle({ visibleColumns, onToggle, onShowAll, onSetVisible, restoreOnMount = true }: ColumnToggleProps) {
   const [templates, setTemplates] = useState<TemplatesSetting>({ dashboardViews: [], exportTemplates: [] });
   const [activeId, setActiveId] = useState<string>("");
   const [newName, setNewName] = useState("");
@@ -88,7 +90,7 @@ export function ColumnToggle({ visibleColumns, onToggle, onShowAll, onSetVisible
       const match = savedId ? t.dashboardViews.find(v => v.id === savedId) : null;
       if (match) {
         setActiveId(match.id);
-        onSetVisible(match.visibleColumns as ColumnKey[]);
+        if (restoreOnMount) onSetVisible(match.visibleColumns as ColumnKey[]);
       } else if (savedId) {
         // template no longer exists — clear stale id
         if (typeof window !== "undefined") localStorage.removeItem(ACTIVE_VIEW_KEY);

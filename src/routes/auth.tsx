@@ -15,9 +15,9 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
   head: () => ({
     meta: [
-      { title: "Sign in - Jobs Dashboard" },
+      { title: "Sign in - Jobz Track" },
       { name: "description", content: "Sign in or create your account" },
-      { property: "og:title", content: "Sign in - Jobs Dashboard" },
+      { property: "og:title", content: "Sign in - Jobz Track" },
       { property: "og:description", content: "Sign in or create your account" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -98,7 +98,7 @@ function AuthPage() {
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-2xl">Jobs Dashboard</CardTitle>
+          <CardTitle className="text-2xl">Jobz Track</CardTitle>
           <p className="text-sm text-muted-foreground">Sign in to your account</p>
         </CardHeader>
         <CardContent>

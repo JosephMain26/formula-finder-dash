@@ -39,9 +39,9 @@ export const Route = createFileRoute("/technicians")({
   component: TechniciansPage,
   head: () => ({
     meta: [
-      { title: "Technicians - Jobs Dashboard" },
+      { title: "Technicians - Jobz Track" },
       { name: "description", content: "Manage technicians and their revenue percentages" },
-      { property: "og:title", content: "Technicians - Jobs Dashboard" },
+      { property: "og:title", content: "Technicians - Jobz Track" },
       { property: "og:description", content: "Manage technicians and their revenue percentages" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

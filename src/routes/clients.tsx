@@ -44,9 +44,9 @@ export const Route = createFileRoute("/clients")({
   component: ClientsPage,
   head: () => ({
     meta: [
-      { title: "Clients - Jobs Dashboard" },
+      { title: "Clients - Jobz Track" },
       { name: "description", content: "Manage clients and customers reused across jobs" },
-      { property: "og:title", content: "Clients - Jobs Dashboard" },
+      { property: "og:title", content: "Clients - Jobz Track" },
       { property: "og:description", content: "Manage clients and customers reused across jobs" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

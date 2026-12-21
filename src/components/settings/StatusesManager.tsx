@@ -3,13 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, ArrowUp, ArrowDown, Star } from "lucide-react";
 import {
   loadStatuses, saveStatuses, newStatus,
   STATUS_COLORS, type StatusDef, type StatusColor,
 } from "@/lib/jobSchema";
-import { refreshStatusesCache } from "@/components/StatusBadge";
+import { refreshStatusesCache, StatusPill } from "@/components/StatusBadge";
 import { toast } from "sonner";
 
 const COLOR_KEYS = Object.keys(STATUS_COLORS) as StatusColor[];
@@ -88,7 +87,7 @@ export function StatusesManager() {
                   </Select>
                 </div>
                 <div className="col-span-3 sm:col-span-2">
-                  <Badge className={STATUS_COLORS[s.color]}>{s.name || "Preview"}</Badge>
+                  <StatusPill status={s.name || "Preview"} fallbackClass={STATUS_COLORS[s.color]} />
                 </div>
                 <div className="col-span-3 sm:col-span-3 flex items-center gap-1 justify-end">
                   <Button

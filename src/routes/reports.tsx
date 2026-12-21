@@ -73,9 +73,9 @@ export const Route = createFileRoute("/reports")({
   }),
   head: () => ({
     meta: [
-      { title: "Reports & Balances - Jobs Dashboard" },
+      { title: "Reports & Balances - Jobz Track" },
       { name: "description", content: "Build custom job reports, review marketer balances, and schedule automated report delivery." },
-      { property: "og:title", content: "Reports & Balances - Jobs Dashboard" },
+      { property: "og:title", content: "Reports & Balances - Jobz Track" },
       { property: "og:description", content: "Build custom job reports, review marketer balances, and schedule automated report delivery." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

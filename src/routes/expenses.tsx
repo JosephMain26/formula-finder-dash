@@ -14,10 +14,12 @@ import { parseExpense } from "@/lib/expenseAi.functions";
 import { accountLabel, createExpenseWithFiles, loadExpenses, loadPriceAlerts, money, type Expense, type PriceAlert } from "@/lib/expenses";
 import { PriceAlertsDialog } from "@/components/expenses/PriceAlertsDialog";
 
+import { StatusPill } from "@/components/StatusBadge";
+
 export const Route = createFileRoute("/expenses")({
   head: () => ({
     meta: [
-      { title: "Expenses | Job Dashboard" },
+      { title: "Expenses | Jobz Track" },
       { name: "description", content: "Upload vendor invoices and receipts, let AI read the fields, and track business expenses by category." },
       { property: "og:title", content: "Expenses" },
       { property: "og:description", content: "Upload vendor invoices, extract fields with AI, and track expenses by category." },
@@ -215,7 +217,7 @@ function ExpensesPage() {
                         <TableCell className="text-sm">{r.category?.name || "—"}</TableCell>
                         <TableCell className="text-sm">{accountLabel(r.expense_accounts) || "—"}</TableCell>
                         <TableCell>
-                          <Badge className={`${STATUS_TONE[r.status] || STATUS_TONE.draft} capitalize`}>{r.status}</Badge>
+                          <StatusPill status={r.status} fallbackClass={STATUS_TONE[r.status] || STATUS_TONE.draft} className="capitalize" />
                         </TableCell>
                         <TableCell className="text-right">{money(r.total)}</TableCell>
                       </TableRow>

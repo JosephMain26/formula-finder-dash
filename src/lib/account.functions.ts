@@ -49,7 +49,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       }
     }
 
-    for (const [table, column] of [["user_preferences", "user_id"], ["user_roles", "user_id"], ["profiles", "id"]] as const) {
+    for (const [table, column] of [["home_views", "user_id"], ["user_preferences", "user_id"], ["user_roles", "user_id"], ["profiles", "id"]] as const) {
       const { error } = await admin.from(table).delete().eq(column, userId);
       if (error) {
         console.error("deleteMyAccount cleanup failed", table, error.message);

@@ -5,7 +5,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Badge } from "@/components/ui/badge";
 import { loadAlerts, markAllAlertsRead, markAlertRead, type AppAlert } from "@/lib/automations";
 
-export function AlertsBell() {
+/** `sidebar` renders the trigger as a labelled row for the desktop sidebar; the alerts list is the same. */
+export function AlertsBell({ variant = "icon" }: { variant?: "icon" | "sidebar" }) {
   const [alerts, setAlerts] = useState<AppAlert[]>([]);
   const [open, setOpen] = useState(false);
 
@@ -28,16 +29,29 @@ export function AlertsBell() {
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) refresh(); }}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" className="relative" title="Alerts">
-          <Bell className="h-4 w-4" />
-          {unread > 0 && (
-            <Badge className="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px] justify-center">
-              {unread}
-            </Badge>
-          )}
-        </Button>
+        {variant === "sidebar" ? (
+          <button
+            type="button"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium opacity-[0.72] transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            <Bell className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate text-left">Notifications</span>
+            {unread > 0 && (
+              <span className="rounded-full bg-sidebar-primary px-1.5 text-[11px] font-semibold leading-5 text-sidebar-primary-foreground">{unread}</span>
+            )}
+          </button>
+        ) : (
+          <Button variant="outline" size="icon" className="relative" title="Alerts">
+            <Bell className="h-4 w-4" />
+            {unread > 0 && (
+              <Badge className="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px] justify-center">
+                {unread}
+              </Badge>
+            )}
+          </Button>
+        )}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" side={variant === "sidebar" ? "right" : "bottom"} className="w-80 p-0">
         <div className="flex items-center justify-between px-3 py-2 border-b">
           <span className="text-sm font-semibold">Alerts</span>
           {unread > 0 && (

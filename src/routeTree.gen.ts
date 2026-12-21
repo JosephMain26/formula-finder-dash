@@ -20,6 +20,7 @@ import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as DispatchRouteImport } from './routes/dispatch'
 import { Route as ExpensesRouteImport } from './routes/expenses'
 import { Route as InstallersRouteImport } from './routes/installers'
+import { Route as JobsRouteImport } from './routes/jobs'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ScheduleRouteImport } from './routes/schedule'
@@ -90,6 +91,11 @@ const ExpensesRoute = ExpensesRouteImport.update({
 const InstallersRoute = InstallersRouteImport.update({
   id: '/installers',
   path: '/installers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobsRoute = JobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -189,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/dispatch': typeof DispatchRoute
   '/expenses': typeof ExpensesRoute
   '/installers': typeof InstallersRoute
+  '/jobs': typeof JobsRoute
   '/privacy': typeof PrivacyRoute
   '/reports': typeof ReportsRoute
   '/schedule': typeof ScheduleRoute
@@ -218,6 +225,7 @@ export interface FileRoutesByTo {
   '/dispatch': typeof DispatchRoute
   '/expenses': typeof ExpensesRoute
   '/installers': typeof InstallersRoute
+  '/jobs': typeof JobsRoute
   '/privacy': typeof PrivacyRoute
   '/reports': typeof ReportsRoute
   '/schedule': typeof ScheduleRoute
@@ -248,6 +256,7 @@ export interface FileRoutesById {
   '/dispatch': typeof DispatchRoute
   '/expenses': typeof ExpensesRoute
   '/installers': typeof InstallersRoute
+  '/jobs': typeof JobsRoute
   '/privacy': typeof PrivacyRoute
   '/reports': typeof ReportsRoute
   '/schedule': typeof ScheduleRoute
@@ -279,6 +288,7 @@ export interface FileRouteTypes {
     | '/dispatch'
     | '/expenses'
     | '/installers'
+    | '/jobs'
     | '/privacy'
     | '/reports'
     | '/schedule'
@@ -308,6 +318,7 @@ export interface FileRouteTypes {
     | '/dispatch'
     | '/expenses'
     | '/installers'
+    | '/jobs'
     | '/privacy'
     | '/reports'
     | '/schedule'
@@ -337,6 +348,7 @@ export interface FileRouteTypes {
     | '/dispatch'
     | '/expenses'
     | '/installers'
+    | '/jobs'
     | '/privacy'
     | '/reports'
     | '/schedule'
@@ -367,6 +379,7 @@ export interface RootRouteChildren {
   DispatchRoute: typeof DispatchRoute
   ExpensesRoute: typeof ExpensesRoute
   InstallersRoute: typeof InstallersRoute
+  JobsRoute: typeof JobsRoute
   PrivacyRoute: typeof PrivacyRoute
   ReportsRoute: typeof ReportsRoute
   ScheduleRoute: typeof ScheduleRoute
@@ -462,6 +475,13 @@ declare module '@tanstack/react-router' {
       path: '/installers'
       fullPath: '/installers'
       preLoaderRoute: typeof InstallersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jobs': {
+      id: '/jobs'
+      path: '/jobs'
+      fullPath: '/jobs'
+      preLoaderRoute: typeof JobsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -591,6 +611,7 @@ const rootRouteChildren: RootRouteChildren = {
   DispatchRoute: DispatchRoute,
   ExpensesRoute: ExpensesRoute,
   InstallersRoute: InstallersRoute,
+  JobsRoute: JobsRoute,
   PrivacyRoute: PrivacyRoute,
   ReportsRoute: ReportsRoute,
   ScheduleRoute: ScheduleRoute,

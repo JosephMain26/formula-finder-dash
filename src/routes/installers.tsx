@@ -33,9 +33,9 @@ export const Route = createFileRoute("/installers")({
   component: InstallersPage,
   head: () => ({
     meta: [
-      { title: "Installers - Jobs Dashboard" },
+      { title: "Installers - Jobz Track" },
       { name: "description", content: "Manage installers for door and opener jobs" },
-      { property: "og:title", content: "Installers - Jobs Dashboard" },
+      { property: "og:title", content: "Installers - Jobz Track" },
       { property: "og:description", content: "Manage installers for door and opener jobs" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

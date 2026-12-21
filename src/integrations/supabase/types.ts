@@ -902,6 +902,57 @@ export type Database = {
           },
         ]
       }
+      home_views: {
+        Row: {
+          assigned_roles: string[]
+          assigned_user_ids: string[]
+          config: NonNullable<Json>
+          created_at: string
+          id: string
+          is_default: boolean
+          is_shared: boolean
+          name: string
+          source_view_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_roles?: string[]
+          assigned_user_ids?: string[]
+          config?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          is_shared?: boolean
+          name: string
+          source_view_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          assigned_roles?: string[]
+          assigned_user_ids?: string[]
+          config?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          is_shared?: boolean
+          name?: string
+          source_view_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "home_views_source_view_id_fkey"
+            columns: ["source_view_id"]
+            isOneToOne: false
+            referencedRelation: "home_views"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       install_colors: {
         Row: {
           created_at: string
@@ -2256,6 +2307,75 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      home_jobs: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          address: string | null
+          cc_fee: number | null
+          check_no: string | null
+          client_id: string | null
+          co_parts: number | null
+          comp_type: string | null
+          company: string | null
+          company_1: string | null
+          company_id: string | null
+          completed_at_date: string | null
+          cost: number | null
+          created_at: string
+          created_by: string | null
+          deposit_amount: number | null
+          deposit_check_no: string | null
+          deposit_date: string | null
+          deposit_payment_method: string | null
+          deposit_received: boolean
+          extra_fields: NonNullable<Json>
+          id: string
+          installer_id: string | null
+          installer_name: string | null
+          job_date: string | null
+          job_time: string | null
+          job_time_end: string | null
+          job_type: string | null
+          manual_percentage: number | null
+          maps: string | null
+          marketer_collected: boolean
+          marketer_fixed_amount: number
+          marketer_pay_mode: string
+          notes: string | null
+          notified_at: string | null
+          notified_lead_minutes: number[]
+          notify_channels: string[]
+          notify_enabled: boolean
+          notify_lead_minutes: number
+          notify_lead_minutes_list: number[]
+          office_fixed_amount: number
+          office_parts: number | null
+          office_pay_mode: string
+          paid: boolean | null
+          parts: number | null
+          payment: string | null
+          phone_no: string | null
+          pickup_door_center_id: string | null
+          po_number: string | null
+          price: number | null
+          scheduled_completion_date: string | null
+          status: string | null
+          tech_fixed_amount: number
+          tech_name: string | null
+          tech_pay_mode: string
+          tip: number | null
+          total_marketer: number | null
+          total_office: number | null
+          total_tech: number | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       is_authenticated: { Args: Record<PropertyKey, never>; Returns: boolean }
       lookup_tech_by_pincode: {

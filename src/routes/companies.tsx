@@ -27,9 +27,9 @@ export const Route = createFileRoute("/companies")({
   component: CompaniesPage,
   head: () => ({
     meta: [
-      { title: "Marketers - Jobs Dashboard" },
+      { title: "Marketers - Jobz Track" },
       { name: "description", content: "Manage marketers and their revenue percentages" },
-      { property: "og:title", content: "Marketers - Jobs Dashboard" },
+      { property: "og:title", content: "Marketers - Jobz Track" },
       { property: "og:description", content: "Manage marketers and their revenue percentages" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

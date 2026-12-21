@@ -25,3 +25,9 @@
 - [x] Delete my account, plus public Privacy, Terms, Support and Delete-account pages.
 - [ ] Waiting on user: public contact email for the Support/Privacy/Terms pages (set in `src/lib/legal.ts`).
 - [ ] Waiting on user: how the store app should relate to this web app (native wrapper, camera, push, haptics, store checklist not started).
+
+# Jobz Track brand and home page
+- [x] Brand: fonts, colours, radii, status pills, "Jobz Track" name, replaceable logo placeholder.
+- [x] Desktop sidebar; home header, key numbers, Today, Needs attention, Jobs table as widgets with customize mode.
+- [x] Saved views per person, team views assigned by admins, technician-only home data.
+- [ ] Waiting on user: the real SVG logo (replaces `BrandLogo`), and whether the installed app name "ExpertUS" should also become "Jobz Track".

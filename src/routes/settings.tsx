@@ -52,9 +52,9 @@ export const Route = createFileRoute("/settings")({
   component: SettingsPage,
   head: () => ({
     meta: [
-      { title: "Settings - Jobs Dashboard" },
+      { title: "Settings - Jobz Track" },
       { name: "description", content: "Configure payment methods, templates, and AI training" },
-      { property: "og:title", content: "Settings - Jobs Dashboard" },
+      { property: "og:title", content: "Settings - Jobz Track" },
       { property: "og:description", content: "Configure payment methods, templates, and AI training" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

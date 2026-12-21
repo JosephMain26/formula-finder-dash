@@ -5,7 +5,7 @@ import {
 
 /** Pages reachable from the phone/tablet menu. */
 export type NavPath =
-  | "/" | "/schedule" | "/billing" | "/expenses" | "/clients" | "/companies" | "/dispatch"
+  | "/" | "/jobs" | "/schedule" | "/billing" | "/expenses" | "/clients" | "/companies" | "/dispatch"
   | "/reports" | "/databoard" | "/technicians" | "/installers" | "/upload" | "/settings";
 
 export type NavItem = { to: NavPath; label: string; icon: LucideIcon };
@@ -34,6 +34,24 @@ const RULES: Rule[] = [
   { to: "/upload", label: "Upload", icon: Upload, tab: false, show: adminOnly },
   { to: "/settings", label: "Settings", icon: Settings, tab: false, show: adminOnly },
 ];
+
+// The desktop sidebar, top to bottom. Same pages and the same rules as the header buttons it replaced.
+const SIDEBAR: (NavItem & { show: (a: NavAccess) => boolean })[] = [
+  { to: "/", label: "Home", icon: Home, show: everyone },
+  { to: "/jobs", label: "Jobs", icon: Briefcase, show: everyone },
+  { to: "/schedule", label: "Schedule", icon: CalendarClock, show: everyone },
+  { to: "/databoard", label: "DataBoard", icon: BarChart3, show: (a) => a.can("databoard.view") },
+  { to: "/billing", label: "Billing", icon: Receipt, show: adminOnly },
+  { to: "/dispatch", label: "Messages", icon: MessageSquare, show: adminOnly },
+  { to: "/expenses", label: "Expenses", icon: Wallet, show: adminOnly },
+  { to: "/reports", label: "Reports", icon: FileText, show: adminOnly },
+  { to: "/settings", label: "Settings", icon: Settings, show: adminOnly },
+];
+
+/** Pages in the desktop sidebar for one user. */
+export function sidebarNav(access: NavAccess): NavItem[] {
+  return SIDEBAR.filter((r) => r.show(access)).map(({ to, label, icon }) => ({ to, label, icon }));
+}
 
 /** Shortcuts behind the round + button, in display order. */
 export type QuickActionKey = "parse" | "job" | "invoice" | "estimate";

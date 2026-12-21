@@ -35,7 +35,7 @@ const METRICS: { key: MetricKey; label: string }[] = [
   { key: "profit_per_tech", label: "Most profit / tech" },
 ];
 
-const COLORS = ["hsl(var(--primary))", "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6"];
+const COLORS = ["var(--primary)", "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6"];
 
 type ChartConfig = { id: string; metric: MetricKey; type: ChartType };
 

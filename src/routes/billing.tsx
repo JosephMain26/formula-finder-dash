@@ -46,15 +46,24 @@ function dismissJobPrompt(id: string) {
   }
 }
 
+import { StatusPill } from "@/components/StatusBadge";
+import { ATTENTION_LABELS, attentionKind, needsAttention, type AttentionKey } from "@/lib/homeAttention";
+import { todayStr } from "@/lib/quotes";
+
 export const Route = createFileRoute("/billing")({
   // ?new=invoice|estimate opens the editor straight away (used by the phone + button).
-  validateSearch: (search: Record<string, unknown>): { new?: DocKind } => {
+  // ?filter=awaiting|overdue|deposit shows only those documents (used by "Needs attention" on the home page).
+  validateSearch: (search: Record<string, unknown>): { new?: DocKind; filter?: AttentionKey } => {
     const n = search["new"];
-    return n === "invoice" || n === "estimate" ? { new: n } : {};
+    const f = search["filter"];
+    return {
+      ...(n === "invoice" || n === "estimate" ? { new: n } : {}),
+      ...(f === "awaiting" || f === "overdue" || f === "deposit" ? { filter: f } : {}),
+    };
   },
   head: () => ({
     meta: [
-      { title: "Estimates & Invoices | Job Dashboard" },
+      { title: "Estimates & Invoices | Jobz Track" },
       { name: "description", content: "Create estimates, collect client signatures, and turn approved estimates into invoices." },
       { property: "og:title", content: "Estimates & Invoices" },
       { property: "og:description", content: "Create estimates, collect client signatures, and convert them into invoices." },
@@ -118,7 +127,7 @@ function BillingPage() {
   useEffect(() => { refresh(); }, []);
 
   // New estimate/invoice requested from outside the page (?new=…): open the usual editor once, then clean the URL.
-  const { new: requestedNew } = Route.useSearch();
+  const { new: requestedNew, filter: attention } = Route.useSearch();
   const navigate = useNavigate();
   const [tab, setTab] = useState("estimates");
   const [quickNew, setQuickNew] = useState<{ kind: DocKind; open: boolean }>({ kind: "estimate", open: false });
@@ -128,6 +137,24 @@ function BillingPage() {
     setQuickNew({ kind: requestedNew, open: true });
     navigate({ to: "/billing", search: {}, replace: true });
   }, [requestedNew, navigate]);
+
+  // "Needs attention" filter from the home page: jobs that already received a deposit count as paid.
+  const [jobsWithDeposit, setJobsWithDeposit] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (attention !== "deposit") return;
+    supabase.from("jobs").select("id").eq("deposit_received", true).then(({ data }) => {
+      setJobsWithDeposit(new Set((data ?? []).map((j) => j.id)));
+    });
+  }, [attention]);
+  const attentionDocs = useMemo(
+    () => (attention ? docs.filter((d) => needsAttention(d, attention, todayStr(), jobsWithDeposit)) : []),
+    [docs, attention, jobsWithDeposit],
+  );
+  useEffect(() => {
+    if (!attention) return;
+    const kind = attentionKind(attention) ?? (attentionDocs.some((d) => d.kind === "estimate") || attentionDocs.length === 0 ? "estimate" : "invoice");
+    setTab(kind === "invoice" ? "invoices" : "estimates");
+  }, [attention, attentionDocs]);
 
   // "Create a job for this estimate/invoice?" after the first save of a document with no job.
   const [jobPrompt, setJobPrompt] = useState<{ res: SavedDocResult; doc: BillingDoc } | null>(null);
@@ -217,12 +244,12 @@ function BillingPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return docs.filter((d) => {
+    return (attention ? attentionDocs : docs).filter((d) => {
       if (statusFilter !== "all" && d.status !== statusFilter) return false;
       if (!q) return true;
       return [d.doc_number, d.client_name, d.client_email].some((v) => (v || "").toLowerCase().includes(q));
     });
-  }, [docs, search, statusFilter]);
+  }, [docs, search, statusFilter, attention, attentionDocs]);
 
   async function approve(d: BillingDoc) {
     await approveManually(d.id!, displayName || "Office");
@@ -341,7 +368,7 @@ function BillingPage() {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <div className="font-semibold">{money(d.total)}</div>
-                      <Badge className={`${STATUS_TONE[d.status] || STATUS_TONE.draft} capitalize`}>{d.status}</Badge>
+                      <StatusPill status={d.status} fallbackClass={STATUS_TONE[d.status] || STATUS_TONE.draft} className="capitalize" />
                     </div>
                   </button>
                   <div className="border-t px-2 py-1 [&_button]:h-10 [&_button]:min-w-10">
@@ -374,7 +401,7 @@ function BillingPage() {
                       </TableCell>
                       <TableCell className="text-sm">{d.issue_date || "—"}</TableCell>
                       <TableCell>
-                        <Badge className={`${STATUS_TONE[d.status] || STATUS_TONE.draft} capitalize`}>{d.status}</Badge>
+                        <StatusPill status={d.status} fallbackClass={STATUS_TONE[d.status] || STATUS_TONE.draft} className="capitalize" />
                         {d.signed_at && <span className="ml-1 text-[10px] text-muted-foreground">signed</span>}
                       </TableCell>
                       <TableCell className="text-right">{money(d.total)}</TableCell>
@@ -413,6 +440,13 @@ function BillingPage() {
             setSmartEditorOpen(true);
           }}
         />
+
+        {attention && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-secondary px-3 py-2 text-sm text-secondary-foreground">
+            <span className="min-w-0 flex-1">Showing only: <strong>{ATTENTION_LABELS[attention].toLowerCase()}</strong> ({attentionDocs.length})</span>
+            <Button variant="outline" size="sm" onClick={() => navigate({ to: "/billing", search: {}, replace: true })}>Show all</Button>
+          </div>
+        )}
 
         <Tabs value={tab} onValueChange={setTab}>
           {/* Phones: four equal segments, icon above a short label. From sm up: the usual inline tabs. */}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { loadStatuses, statusBadgeClass, type StatusDef, STATUS_COLORS } from "@/lib/jobSchema";
+import { STATUS_TONE_CLASS, statusTone } from "@/lib/statusTone";
+import { cn } from "@/lib/utils";
 
 let cached: StatusDef[] | null = null;
 const subs = new Set<(s: StatusDef[]) => void>();
@@ -23,9 +24,30 @@ export function useStatuses(): StatusDef[] {
   return statuses;
 }
 
+/**
+ * A fully rounded status pill. Branded statuses (New, Scheduled, In progress, Completed, Paid,
+ * Pending, Overdue, Cancelled) always use the brand tone; anything else keeps `fallbackClass`.
+ */
+export function StatusPill({ status, fallbackClass, className }: {
+  status: string; fallbackClass?: string | undefined; className?: string;
+}) {
+  const tone = statusTone(status);
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold",
+        tone ? STATUS_TONE_CLASS[tone] : fallbackClass ?? STATUS_COLORS.gray,
+        className,
+      )}
+    >
+      {status}
+    </span>
+  );
+}
+
 export function StatusBadge({ status }: { status: string | null | undefined }) {
   const statuses = useStatuses();
   if (!status) return null;
   const cls = statuses.length ? statusBadgeClass(status, statuses) : STATUS_COLORS.gray;
-  return <Badge className={cls}>{status}</Badge>;
+  return <StatusPill status={status} fallbackClass={cls} />;
 }
