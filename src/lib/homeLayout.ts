@@ -169,13 +169,21 @@ export function sanitizeFilters(raw: unknown): HomeFilters {
   };
 }
 
+/**
+ * Technicians have no technician filter on screen (they only have their own jobs), so a stored
+ * one, from a team view or from earlier wider access, must never apply: they could not clear it.
+ */
+export function filtersFor(filters: HomeFilters, audience: HomeAudience): HomeFilters {
+  return audience === "tech" && filters.tech ? { ...filters, tech: "" } : filters;
+}
+
 /** A stored view made safe for the person opening it. */
 export function sanitizeViewConfig(raw: unknown, audience: HomeAudience): HomeViewConfig {
   const rec = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const cols = rec["columns"];
   return {
     widgets: sanitizeWidgets(rec["widgets"], audience),
-    filters: sanitizeFilters(rec["filters"]),
+    filters: filtersFor(sanitizeFilters(rec["filters"]), audience),
     columns: Array.isArray(cols) ? cols.filter((c): c is string => typeof c === "string") : null,
   };
 }

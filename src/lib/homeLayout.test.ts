@@ -39,7 +39,9 @@ describe("technician home", () => {
   it("strips company widgets from a view an admin built before a technician sees it", () => {
     const cfg = sanitizeViewConfig({ widgets: defaultWidgets("staff"), filters: { tech: "Bob" }, columns: ["price"] }, "tech");
     assert.deepEqual(ids(cfg.widgets), ["stat:jobs_done", "today", "attention", "jobs"]);
-    assert.equal(cfg.filters.tech, "Bob");
+    // The technician filter is hidden for technicians, so a saved one must not apply.
+    assert.equal(cfg.filters.tech, "");
+    assert.equal(sanitizeViewConfig({ filters: { tech: "Bob" } }, "staff").filters.tech, "Bob");
     assert.deepEqual(cfg.columns, ["price"]);
   });
 

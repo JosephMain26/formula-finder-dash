@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Phone, MessageSquare, NotebookPen, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -133,27 +132,5 @@ export function QuotesPanel({ mode, onClose, jobs, onChanged }: {
         )}
       </SheetContent>
     </Sheet>
-  );
-}
-
-export function QuoteCards({ jobs, onOpen }: { jobs: Job[]; onOpen: (m: QuotesMode) => void }) {
-  const [delay, setDelay] = useState(2);
-  useEffect(() => { loadFollowupDelay().then(setDelay); }, []);
-  const open = jobs.filter(isOpenJob).length;
-  const quotes = jobs.filter(isQuoteJob);
-  const due = quotes.filter((j) => followupState(nextFollowup(j, delay)) !== "upcoming").length;
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      <button onClick={() => onOpen("open")} className="rounded-lg border bg-card p-3 text-left hover:ring-2 hover:ring-primary transition">
-        <div className="text-xs text-muted-foreground">Open jobs</div>
-        <div className="text-2xl font-bold">{open}</div>
-        <div className="text-xs text-muted-foreground">Tap to view</div>
-      </button>
-      <button onClick={() => onOpen("quotes")} className="rounded-lg border bg-card p-3 text-left hover:ring-2 hover:ring-primary transition">
-        <div className="text-xs text-muted-foreground">Quotes given</div>
-        <div className="text-2xl font-bold">{quotes.length}</div>
-        {due > 0 ? <Badge variant="destructive" className="mt-1">{due} follow-up due</Badge> : <div className="text-xs text-muted-foreground">No follow-ups due</div>}
-      </button>
-    </div>
   );
 }

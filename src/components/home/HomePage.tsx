@@ -33,7 +33,7 @@ import { loadStatuses } from "@/lib/jobSchema";
 import { followupState, isQuoteJob, loadFollowupDelay, nextFollowup, todayStr } from "@/lib/quotes";
 import { attentionCounts, type AttentionDoc } from "@/lib/homeAttention";
 import {
-  EMPTY_FILTERS, addWidget, allowedWidgets, defaultWidgets, isStatWidget, moveWidget, pickStartView, removeWidget,
+  EMPTY_FILTERS, addWidget, allowedWidgets, defaultWidgets, filtersFor, isStatWidget, moveWidget, pickStartView, removeWidget,
   resizeWidget, sanitizeFilters, sanitizeViewConfig, sanitizeWidgets, statKeyOf, widgetDef,
   type HomeAudience, type HomeFilters, type HomeViewConfig, type WidgetId, type WidgetLayout,
 } from "@/lib/homeLayout";
@@ -104,12 +104,12 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
 
   const applyConfig = useCallback((cfg: HomeViewConfig) => {
     setWidgets(cfg.widgets);
-    setFilters(cfg.filters);
+    setFilters(filtersFor(cfg.filters, audience));
     if (cfg.columns) {
       setVisibleColumns(cfg.columns.filter((c): c is ColumnKey => COLUMN_KEYS.has(c)));
       setColumnsRestored(true);
     }
-  }, [setVisibleColumns]);
+  }, [setVisibleColumns, audience]);
 
   // Restore where the person left off; on the first visit of a browser session start from
   // their default view (or the one an admin assigned them).
