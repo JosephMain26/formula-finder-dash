@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,6 +15,13 @@ import {
   type MarketerBalanceSummary,
 } from "@/lib/marketerBalance";
 import { loadPartsCharges, type PartsCharge } from "@/lib/partsCharges";
+import { loadUserPrefs, saveUserPrefs } from "@/lib/userPrefs";
+import {
+  DEFAULT_MARKETER_BALANCE_COLUMNS,
+  MARKETER_BALANCE_COLUMNS,
+  marketerBalanceCellValue,
+  type MarketerBalanceColumnKey,
+} from "@/lib/marketerBalanceReport";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -59,9 +67,25 @@ export function BalancesPanel() {
   const [collectedFilter, setCollectedFilter] = useState("all"); // all | marketer | office
   const [marketerFilter, setMarketerFilter] = useState("all");
   const [jobTypeFilter, setJobTypeFilter] = useState("all");
+  const [columns, setColumns] = useState<MarketerBalanceColumnKey[]>(DEFAULT_MARKETER_BALANCE_COLUMNS);
 
+  useEffect(() => {
+    loadUserPrefs().then((prefs) => {
+      const saved = prefs?.reports?.balanceColumns;
+      if (!Array.isArray(saved)) return;
+      setColumns(saved.filter((key): key is MarketerBalanceColumnKey =>
+        MARKETER_BALANCE_COLUMNS.some((c) => c.key === key)
+      ));
+    }).catch(() => {});
+  }, []);
 
-
+  function toggleColumn(key: MarketerBalanceColumnKey) {
+    setColumns((current) => {
+      const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
+      saveUserPrefs({ reports: { balanceColumns: next } });
+      return next;
+    });
+  }
 
   async function refreshCharges() {
     try {
@@ -118,6 +142,10 @@ export function BalancesPanel() {
     if (r) { setDateFrom(r.from); setDateTo(r.to); }
   }
 
+  const visibleColumns = columns
+    .map((key) => MARKETER_BALANCE_COLUMNS.find((c) => c.key === key))
+    .filter(Boolean) as typeof MARKETER_BALANCE_COLUMNS[number][];
+
   function downloadPdf(s: MarketerBalanceSummary) {
     const doc = new jsPDF();
     let y = 16;
@@ -137,23 +165,18 @@ export function BalancesPanel() {
     doc.text(`Completed jobs: ${s.jobsCount}`, 14, y);
     y += 8;
 
-    autoTable(doc, {
-      startY: y,
-      head: [["Date", "Job Type", "Price", "Marketer Share", "Collected By", "Net (office view)"]],
-      body: s.rows.map((r) => [
-        formatLocalDate(r.job.job_date),
-        r.job.job_type || "—",
-        money(Number(r.job.price || 0)),
-        money(r.earned),
-        (r.job as any).marketer_collected ? "Marketer" : "Office/Tech",
-        money(r.net),
-      ]),
-      styles: { fontSize: 8, cellPadding: 2 },
-      headStyles: { fillColor: [60, 60, 60] },
-      margin: { left: 8, right: 8 },
-    });
+    if (visibleColumns.length) {
+      autoTable(doc, {
+        startY: y,
+        head: [visibleColumns.map((c) => c.label)],
+        body: s.rows.map((r) => visibleColumns.map((c) => marketerBalanceCellValue(r, c.key))),
+        styles: { fontSize: 8, cellPadding: 2 },
+        headStyles: { fillColor: [60, 60, 60] },
+        margin: { left: 8, right: 8 },
+      });
 
-    y = (doc as any).lastAutoTable.finalY + 10;
+      y = (doc as any).lastAutoTable.finalY + 10;
+    }
 
     if (s.partsCharges.length) {
       doc.setFontSize(11);
@@ -255,6 +278,22 @@ export function BalancesPanel() {
                 {uniques.jobTypes.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
               </SelectContent>
             </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">PDF columns</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {MARKETER_BALANCE_COLUMNS.map((c) => (
+              <label key={c.key} className="flex items-center gap-2 text-sm cursor-pointer">
+                <Checkbox checked={columns.includes(c.key)} onCheckedChange={() => toggleColumn(c.key)} />
+                <span>{c.label}</span>
+              </label>
+            ))}
           </div>
         </CardContent>
       </Card>

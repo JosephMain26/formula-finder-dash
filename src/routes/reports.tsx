@@ -41,6 +41,7 @@ import {
 import { BalancesPanel } from "@/components/BalancesPanel";
 import { PartsChargesPanel } from "@/components/PartsChargesPanel";
 import { TechReportsPanel } from "@/components/TechReportsPanel";
+import { DEFAULT_TECH_COLUMNS, TECH_COLUMNS } from "@/lib/techReport";
 
 
 
@@ -711,8 +712,12 @@ function AutomationForm({
   }
   const kind: AutomationKind = rec.kind || "jobs";
   const techList = rec.techs || [];
+  const techColumns = rec.techColumns || DEFAULT_TECH_COLUMNS;
   function toggleTech(name: string) {
     setRec({ techs: techList.includes(name) ? techList.filter((t) => t !== name) : [...techList, name] });
+  }
+  function toggleTechColumn(key: string) {
+    setRec({ techColumns: techColumns.includes(key) ? techColumns.filter((k) => k !== key) : [...techColumns, key] });
   }
 
   return (
@@ -763,6 +768,17 @@ function AutomationForm({
               ))}
             </div>
             <p className="text-xs text-muted-foreground mt-1">No selection = every technician with jobs in the period.</p>
+          </div>
+          <div>
+            <span className="text-xs text-muted-foreground">Table columns</span>
+            <div className="grid grid-cols-2 gap-1.5 mt-1 max-h-48 overflow-y-auto border rounded p-2">
+              {TECH_COLUMNS.map((c) => (
+                <label key={c.key} className="flex items-center gap-2 text-sm cursor-pointer">
+                  <Checkbox checked={techColumns.includes(c.key)} onCheckedChange={() => toggleTechColumn(c.key)} />
+                  <span className="truncate">{c.label}</span>
+                </label>
+              ))}
+            </div>
           </div>
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <Switch checked={!!rec.sendToTech} onCheckedChange={(v) => setRec({ sendToTech: v })} />

@@ -1,4 +1,5 @@
 import type { Tables } from "@/integrations/supabase/types";
+import { jobCity, jobZip } from "@/lib/addressParts";
 import { money, type ReportDateMode } from "@/lib/reportSpec";
 
 type Job = Tables<"jobs">;
@@ -174,6 +175,8 @@ export const TECH_COLUMNS: { key: string; label: string; numeric?: boolean }[] =
   { key: "marketer", label: "Marketer" },
   { key: "type", label: "Type" },
   { key: "status", label: "Status" },
+  { key: "city", label: "City" },
+  { key: "zip", label: "Zip code" },
   { key: "price", label: "Price", numeric: true },
   { key: "techCut", label: "Tech cut", numeric: true },
   { key: "officeCut", label: "Office cut", numeric: true },
@@ -192,7 +195,7 @@ export const TECH_COLUMNS: { key: string; label: string; numeric?: boolean }[] =
 
 const PART_KEYS = ["techParts", "officeParts", "companyParts"];
 export const DEFAULT_TECH_BOXES = TECH_BOXES.filter((b) => !PART_KEYS.includes(b.key)).map((b) => b.key);
-const OPTIONAL_JOB_COLUMN_KEYS = ["techPercentage", "ccFee", "paid", "payment", "po"];
+const OPTIONAL_JOB_COLUMN_KEYS = ["city", "zip", "techPercentage", "ccFee", "paid", "payment", "po"];
 export const DEFAULT_TECH_COLUMNS = TECH_COLUMNS.filter((c) => !PART_KEYS.includes(c.key) && !OPTIONAL_JOB_COLUMN_KEYS.includes(c.key)).map((c) => c.key);
 /** Preserve the parts selection in templates saved with the previous combined field. */
 export function expandTechPartsKeys(keys: string[]): string[] {
@@ -216,6 +219,8 @@ export function techCellValue(r: TechReportRow, key: string): string {
     case "marketer": return (r.job.company_1 || r.job.company || "—").trim() || "—";
     case "type": return r.job.job_type || "—";
     case "status": return r.job.status || "—";
+    case "city": return jobCity(r.job) || "—";
+    case "zip": return jobZip(r.job) || "—";
     case "price": return money(r.revenue);
     case "techCut": return money(r.techCut);
     case "officeCut": return money(r.officeCut);

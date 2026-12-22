@@ -27,6 +27,8 @@ export type AutomationRecipients = {
   kind?: AutomationKind;
   /** Technician names to include ("tech" kind). Empty = every technician with jobs. */
   techs?: string[];
+  /** Selected technician statement columns ("tech" kind). */
+  techColumns?: string[];
   /** Also email each technician their own statement at their linked account email. */
   sendToTech?: boolean;
 };

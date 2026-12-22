@@ -183,7 +183,7 @@ export type TechReportTemplateSpec = {
   paidFilter?: "all" | "paid" | "unpaid";
   title: string;
   boxes: string[];           // subset of techCut | officeCut | revenue | partsCost
-  columns: string[];         // subset of date | marketer | type | status | price | techCut | officeCut | partsCost
+  columns: string[];         // subset of TECH_COLUMNS keys; optional columns stay off unless selected
 };
 
 export type TechReportTemplate = { id: string; name: string; spec: TechReportTemplateSpec };

@@ -31,6 +31,7 @@ type Recipients = {
   onlyWithBalance?: boolean;
   kind?: "jobs" | "tech";
   techs?: string[];
+  techColumns?: string[];
   sendToTech?: boolean;
 };
 
@@ -211,7 +212,10 @@ export const Route = createFileRoute("/api/public/hooks/dispatch-report-automati
               const techEmails = rec.sendToTech ? await resolveTechEmails(admin) : new Map<string, string>();
 
               for (const s of summaries) {
-                const html = renderTechReportHtml(s, rangeText, { title: spec.title || "Technician Report" });
+                const html = renderTechReportHtml(s, rangeText, {
+                  title: spec.title || "Technician Report",
+                  columns: rec.techColumns || [],
+                });
                 const recipients = new Set<string>(chosen);
                 const own = techEmails.get(s.tech);
                 if (own) recipients.add(own);

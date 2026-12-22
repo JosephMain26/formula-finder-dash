@@ -1,7 +1,10 @@
 import { describe, it as test } from "node:test";
 import { strict as assert } from "node:assert";
 import type { Tables } from "@/integrations/supabase/types";
-import { summarizeByTech, expandTechPartsKeys, techCellValue } from "./techReport";
+import {
+  summarizeByTech, expandTechPartsKeys, techCellValue, renderTechReportHtml,
+  DEFAULT_TECH_COLUMNS,
+} from "./techReport";
 
 type Job = Tables<"jobs">;
 const job = (values: Partial<Job>) => ({ tech_name: "Alex", job_date: "2026-10-18", status: "Completed", ...values } as Job);
@@ -36,6 +39,31 @@ describe("Technician report job values", () => {
     assert.equal(techCellValue(row({ extra_fields: { payments: [
       { amount: 100, recipient: "Tech" }, { amount: 200, recipient: "Office" },
     ] } }), "collectedBy"), "Tech, Office");
+  });
+});
+
+describe("Technician report address columns", () => {
+  test("City and Zip code use the job address and stay off by default", () => {
+    const [summary] = summarizeByTech([job({ address: "12 Main St, Atlanta, GA 30311" })]);
+    const row = summary?.rows[0];
+    if (!summary || !row) throw new Error("Expected a technician report row");
+    assert.equal(techCellValue(row, "city"), "Atlanta");
+    assert.equal(techCellValue(row, "zip"), "30311");
+    assert.equal(DEFAULT_TECH_COLUMNS.includes("city"), false);
+    assert.equal(DEFAULT_TECH_COLUMNS.includes("zip"), false);
+
+    const html = renderTechReportHtml(summary, "All dates", { columns: ["date", "city", "zip"] });
+    assert.match(html, />City</);
+    assert.match(html, />Zip code</);
+    assert.match(html, />Atlanta</);
+    assert.match(html, />30311</);
+  });
+
+  test("missing address values use the report placeholder", () => {
+    const row = summarizeByTech([job({ address: null })])[0]?.rows[0];
+    if (!row) throw new Error("Expected a technician report row");
+    assert.equal(techCellValue(row, "city"), "—");
+    assert.equal(techCellValue(row, "zip"), "—");
   });
 });
 
