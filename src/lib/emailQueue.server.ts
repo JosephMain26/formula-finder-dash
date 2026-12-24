@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import { EMAIL_SENDER_NAME } from "./emailSender";
+import { withEmailLogo } from "./emailTemplates";
 
 const SENDER_DOMAIN = "notify.gedatajob.com";
 
@@ -52,7 +53,7 @@ export async function queueAppEmail(
       from: `${EMAIL_SENDER_NAME} <reports@${SENDER_DOMAIN}>`,
       sender_domain: SENDER_DOMAIN,
       subject: opts.subject,
-      html: opts.html,
+      html: withEmailLogo(opts.html),
       text: htmlToText(opts.html),
       label: opts.label,
       purpose: "transactional",

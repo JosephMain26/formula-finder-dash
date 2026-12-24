@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 import {
-  buildEmail, DEFAULT_EMAIL_TEMPLATES, docEmailVars, fillPlaceholders, renderEmailBody, resolveTemplate, templatesToStore,
+  buildEmail, DEFAULT_EMAIL_TEMPLATES, docEmailVars, EMAIL_LOGO_URL, fillPlaceholders, renderEmailBody, resolveTemplate, templatesToStore, withEmailLogo,
 } from "./emailTemplates";
 
 const doc = {
@@ -43,6 +43,30 @@ describe("email template placeholders", () => {
 });
 
 describe("email template rendering", () => {
+  it("adds one centered light logo header to every built email without changing its body", () => {
+    assert.equal(EMAIL_LOGO_URL, "https://leadz.gedatajob.com/logo-horizontal.png");
+    for (const key of ["estimate_client", "invoice_client", "estimate_approved_me"] as const) {
+      const vars = docEmailVars(doc, "https://x.test/sign/abc");
+      const { html } = buildEmail(null, key, vars);
+      assert.equal((html.match(/data-jobz-email-logo=/g) || []).length, 1);
+      assert.ok(html.includes(`src="${EMAIL_LOGO_URL}" width="180" alt="Jobz Track"`));
+      assert.ok(html.includes('align="center"'));
+      assert.ok(html.includes("padding:24px 20px;background:#ffffff"));
+      assert.ok(html.includes("height:auto"));
+      assert.equal(withEmailLogo(html), html);
+      assert.ok(html.endsWith(renderEmailBody(DEFAULT_EMAIL_TEMPLATES[key].body, vars,
+        key === "estimate_client" ? "Review & approve estimate" : key === "invoice_client" ? "View invoice" : "View estimate")));
+    }
+  });
+
+  it("puts the shared header inside complete HTML emails and preserves all original content", () => {
+    const original = '<!DOCTYPE html><html><head><title>Report</title></head><body style="color:#111827"><h1>Report</h1><p>Original text</p></body></html>';
+    const html = withEmailLogo(original);
+    const header = withEmailLogo("");
+    assert.equal(html, original.replace('<body style="color:#111827">', '<body style="color:#111827">' + header));
+    assert.equal(withEmailLogo(html), html);
+  });
+
   it("uses the built-in text when a template is empty", () => {
     assert.deepEqual(resolveTemplate({ estimate_client: { subject: "  ", body: "" } }, "estimate_client"), DEFAULT_EMAIL_TEMPLATES.estimate_client);
     const { subject, html } = buildEmail(null, "estimate_client", docEmailVars(doc, "https://x.test/sign/abc"));

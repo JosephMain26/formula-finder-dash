@@ -6,6 +6,17 @@ import { depositSummary, type DepositDocFields, type JobDeposit } from "@/lib/de
 
 export const EMAIL_TEMPLATES_KEY = "email_templates";
 
+export const EMAIL_LOGO_URL = "https://leadz.gedatajob.com/logo-horizontal.png";
+
+/** Shared light email header; safe to apply again when a built template is queued. */
+export function withEmailLogo(html: string): string {
+  if (html.includes('data-jobz-email-logo="true"')) return html;
+  const header = `<table role="presentation" data-jobz-email-logo="true" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff"><tr><td align="center" style="padding:24px 20px;background:#ffffff"><img src="${EMAIL_LOGO_URL}" width="180" alt="Jobz Track" style="display:block;width:180px;max-width:100%;height:auto;margin:0 auto;border:0" /></td></tr></table>`;
+  // Keep complete HTML documents intact as well as the usual body fragments.
+  if (/<body\b[^>]*>/i.test(html)) return html.replace(/<body\b[^>]*>/i, (body) => body + header);
+  return header + html;
+}
+
 export type EmailTemplateKey = "estimate_client" | "invoice_client" | "estimate_approved_me";
 
 export type EmailTemplate = { subject: string; body: string };
@@ -111,7 +122,7 @@ export function renderEmailBody(body: string, vars: EmailVars, linkLabel = "Open
 export function buildEmail(stored: EmailTemplates | null | undefined, key: EmailTemplateKey, vars: EmailVars): { subject: string; html: string } {
   const t = resolveTemplate(stored, key);
   const subject = fillPlaceholders(t.subject, vars).replace(/\s+/g, " ").trim().slice(0, 300);
-  return { subject: subject || fillPlaceholders(DEFAULT_EMAIL_TEMPLATES[key].subject, vars), html: renderEmailBody(t.body, vars, EMAIL_TEMPLATE_INFO[key].linkLabel) };
+  return { subject: subject || fillPlaceholders(DEFAULT_EMAIL_TEMPLATES[key].subject, vars), html: withEmailLogo(renderEmailBody(t.body, vars, EMAIL_TEMPLATE_INFO[key].linkLabel)) };
 }
 
 const money = (n: number) =>

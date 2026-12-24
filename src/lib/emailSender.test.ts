@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 import { EMAIL_SENDER_NAME, withEmailSenderName } from "./emailSender";
 import { queueAppEmail } from "./emailQueue.server";
+import { EMAIL_LOGO_URL, withEmailLogo } from "./emailTemplates";
 
 describe("outgoing email sender", () => {
   it("uses Jobz Track for existing sender names without changing addresses", () => {
@@ -36,6 +37,8 @@ describe("outgoing email sender", () => {
     assert.equal(queued.payload.from, "Jobz Track <reports@notify.gedatajob.com>");
     assert.equal(queued.payload.sender_domain, "notify.gedatajob.com");
     assert.equal(queued.payload.subject, "Estimate");
-    assert.equal(queued.payload.html, "<p>Review your estimate.</p>");
+    assert.equal(queued.payload.html, withEmailLogo("<p>Review your estimate.</p>"));
+    assert.ok(queued.payload.html.includes(`src="${EMAIL_LOGO_URL}"`));
+    assert.equal(queued.payload.text, "Review your estimate.");
   });
 });
