@@ -38,6 +38,6 @@
 - [x] Verify live parser and both review forms, all 173 tests, clean build and parser deployment.
 
 # Outgoing email domain
-- [x] Sender temporarily reverted to reports@notify.gedatajob.com and the logo URL back to https://leadz.gedatajob.com/logo-horizontal.png; display name stays "Jobz Track".
-- [x] Set up email infrastructure for noreply.jobztrack.com; DNS verification is pending. Current sender and logo URL remain unchanged.
-- [ ] Waiting on user: add/verify noreply.jobztrack.com NS records at the registrar, then approve switching the sender and logo URL to the Jobz Track domain.
+- [x] Reapplied sender notifications@noreply.jobztrack.com and logo URL https://platform.jobztrack.com/logo-horizontal.png; display name stays "Jobz Track".
+- [x] Set up email infrastructure for noreply.jobztrack.com; DNS verification is pending.
+- [ ] Waiting on DNS verification for noreply.jobztrack.com before sending from the new domain can be confirmed.

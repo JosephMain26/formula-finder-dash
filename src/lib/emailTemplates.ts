@@ -6,7 +6,7 @@ import { depositSummary, type DepositDocFields, type JobDeposit } from "@/lib/de
 
 export const EMAIL_TEMPLATES_KEY = "email_templates";
 
-export const EMAIL_LOGO_URL = "https://leadz.gedatajob.com/logo-horizontal.png";
+export const EMAIL_LOGO_URL = "https://platform.jobztrack.com/logo-horizontal.png";
 
 /** Shared light email header; safe to apply again when a built template is queued. */
 export function withEmailLogo(html: string): string {

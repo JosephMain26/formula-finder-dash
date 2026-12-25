@@ -2,7 +2,7 @@ import { randomBytes } from "crypto";
 import { EMAIL_SENDER_NAME } from "./emailSender";
 import { withEmailLogo } from "./emailTemplates";
 
-const SENDER_DOMAIN = "notify.gedatajob.com";
+const SENDER_DOMAIN = "noreply.jobztrack.com";
 
 /** Plain-text copy of an HTML email (the email service requires both). */
 export function htmlToText(html: string): string {
@@ -50,7 +50,7 @@ export async function queueAppEmail(
     queue_name: "transactional_emails",
     payload: {
       to,
-      from: `${EMAIL_SENDER_NAME} <reports@${SENDER_DOMAIN}>`,
+      from: `${EMAIL_SENDER_NAME} <notifications@${SENDER_DOMAIN}>`,
       sender_domain: SENDER_DOMAIN,
       subject: opts.subject,
       html: withEmailLogo(opts.html),
