@@ -39,4 +39,5 @@
 
 # Outgoing email domain
 - [x] Sender temporarily reverted to reports@notify.gedatajob.com and the logo URL back to https://leadz.gedatajob.com/logo-horizontal.png; display name stays "Jobz Track".
-- [ ] Waiting on user: complete the email setup for noreply.jobztrack.com, add the exact DNS records it provides at the registrar, then switch the sender and logo URL back to the Jobz Track domain.
+- [x] Set up email infrastructure for noreply.jobztrack.com; DNS verification is pending. Current sender and logo URL remain unchanged.
+- [ ] Waiting on user: add/verify noreply.jobztrack.com NS records at the registrar, then approve switching the sender and logo URL to the Jobz Track domain.
