@@ -44,7 +44,7 @@ describe("email template placeholders", () => {
 
 describe("email template rendering", () => {
   it("adds one centered light logo header to every built email without changing its body", () => {
-    assert.equal(EMAIL_LOGO_URL, "https://platform.jobztrack.com/logo-horizontal.png");
+    assert.equal(EMAIL_LOGO_URL, "https://leadz.gedatajob.com/logo-horizontal.png");
     for (const key of ["estimate_client", "invoice_client", "estimate_approved_me"] as const) {
       const vars = docEmailVars(doc, "https://x.test/sign/abc");
       const { html } = buildEmail(null, key, vars);
