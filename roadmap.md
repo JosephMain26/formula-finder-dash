@@ -36,3 +36,7 @@
 - [x] Extract job references and customer names anywhere in messages; map references to PO without duplicating names in notes.
 - [x] Prefill editable new-client name, phone and address.
 - [x] Verify live parser and both review forms, all 173 tests, clean build and parser deployment.
+
+# Outgoing email domain
+- [x] Sender changed to notifications@noreply.jobztrack.com and the shared email logo URL moved to platform.jobztrack.com; all 173 tests and the automatic build pass.
+- [ ] Waiting on user: complete the email setup for noreply.jobztrack.com, add the exact DNS records it provides at the registrar, then verify activation.
