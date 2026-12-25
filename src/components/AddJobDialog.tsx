@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { newClientDefaults } from "@/lib/parsedJobDetails";
 import { JobBillingLink, JobDocDeposits } from "@/components/billing/JobBillingLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,7 +76,7 @@ interface JobDialogProps {
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  prefill?: Partial<typeof emptyForm> & { _companyName?: string; _techName?: string };
+  prefill?: Partial<typeof emptyForm> & { _companyName?: string; _techName?: string; customer_name?: string; customerNameParsed?: string };
   /** Called with the new job's id right after a new job is saved (not on edits). */
   onJobCreated?: (jobId: string) => void;
 }
@@ -87,6 +88,7 @@ export function JobDialog({ onJobSaved, job, trigger, open: controlledOpen, onOp
   const canEditPercentage = can("jobs.edit_percentage");
   const canManageClients = isAdmin || isManager; // techs (role 'user' only) skip client auto-save & picker
   const isEdit = !!job;
+  const customerNameParsed = prefill?.customerNameParsed || prefill?.customer_name || (job as any)?.extra_fields?.customerNameParsed || "";
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = (v: boolean) => { onOpenChange ? onOpenChange(v) : setInternalOpen(v); };
@@ -440,6 +442,7 @@ export function JobDialog({ onJobSaved, job, trigger, open: controlledOpen, onOp
       pickup_door_center_id: form.pickup_door_center_id || null,
       extra_fields: {
         ...(extra || {}),
+        ...(customerNameParsed ? { customerNameParsed } : {}),
         ...(form.payment?.toLowerCase().includes("check")
           ? { check_front_url: form.check_front_url || null, check_back_url: form.check_back_url || null }
           : { check_front_url: null, check_back_url: null }),
@@ -494,7 +497,7 @@ export function JobDialog({ onJobSaved, job, trigger, open: controlledOpen, onOp
         } catch {}
       }
       if (canManageClients && clientMode === "new" && !isEdit && insertedJobId) {
-        const seedName = ((overrideAddress ?? form.address)?.split(",")[0]?.trim()) || form.phone_no || "";
+        const seedName = newClientDefaults(customerNameParsed, form.phone_no, overrideAddress ?? form.address).name || ((overrideAddress ?? form.address)?.split(",")[0]?.trim()) || form.phone_no || "";
         const seedAddress = (overrideAddress ?? form.address) || "";
         setPendingCloseAfterClient(true);
         // Close parent dialog first, then open the follow-up popup once Radix
@@ -1284,11 +1287,7 @@ export function JobDialog({ onJobSaved, job, trigger, open: controlledOpen, onOp
                     onClick={() => {
                       setSavedJobId((job as any)?.id || null);
                       setNewClientForm({
-                        name: "",
-                        phone: form.phone_no || "",
-                        email: "",
-                        address: form.address || "",
-                        notes: "",
+                        ...newClientDefaults(form.client_id ? "" : customerNameParsed, form.phone_no, form.address),
                       });
                       setShowNewClientPopup(true);
                     }}

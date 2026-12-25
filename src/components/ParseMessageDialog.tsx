@@ -12,9 +12,13 @@ import { loadAITraining, applyMarketerRules, applyStructuredRules, recordMatchOv
 import { fetchCandidateJobs, findMatches, type JobLite, type ScoredMatch } from "@/lib/jobMatching";
 import { MatchReviewDialog } from "@/components/parseMessage/MatchReviewDialog";
 import { DiffPreviewDialog } from "@/components/parseMessage/DiffPreviewDialog";
+import { parsedJobDetails } from "@/lib/parsedJobDetails";
 import { SearchAnimation } from "@/components/SearchAnimation";
 
 type Prefill = {
+  po_number?: string;
+  show_po_number?: boolean;
+  customerNameParsed?: string;
   phone_no?: string;
   address?: string;
   job_type?: string;
@@ -84,15 +88,13 @@ export function ParseMessageDialog({ onJobSaved, open: controlledOpen, onOpenCha
   const [lastSnippet, setLastSnippet] = useState("");
 
   function buildPrefill(ex: any): Prefill {
-    const noteParts: string[] = [];
-    if (ex.customer_name) noteParts.push(`Customer: ${ex.customer_name}`);
-    if (ex.notes) noteParts.push(ex.notes);
+    const details = parsedJobDetails(ex);
     return {
       phone_no: ex.phone_no || "",
       address: ex.address || "",
       job_type: ex.job_type || "",
       job_date: ex.job_date || "",
-      notes: noteParts.join(" • "),
+      ...details,
       price: ex.price != null ? String(ex.price) : "",
       parts: ex.parts != null ? String(ex.parts) : "",
       co_parts: ex.co_parts != null ? String(ex.co_parts) : "",

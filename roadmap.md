@@ -31,3 +31,8 @@
 - [x] Desktop sidebar; home header, key numbers, Today, Needs attention, Jobs table as widgets with customize mode.
 - [x] Saved views per person, team views assigned by admins, technician-only home data.
 - [ ] Waiting on user: the real SVG logo (replaces `BrandLogo`), and whether the installed app name "ExpertUS" should also become "Jobz Track".
+
+# Parse message details
+- [x] Extract job references and customer names anywhere in messages; map references to PO without duplicating names in notes.
+- [x] Prefill editable new-client name, phone and address.
+- [x] Verify live parser and both review forms, all 173 tests, clean build and parser deployment.

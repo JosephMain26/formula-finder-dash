@@ -15,6 +15,7 @@ import { DynamicField } from "@/components/DynamicField";
 import { getCoreFieldsResolved, type CoreFieldOverride, type CoreFieldKey } from "@/lib/coreFields";
 import { toast } from "sonner";
 import { validateAddressForSave } from "@/lib/addressValidation";
+import { parsedJobDetails } from "@/lib/parsedJobDetails";
 import { AddressReviewDialog } from "@/components/AddressReviewDialog";
 
 export const Route = createFileRoute("/upload")({
@@ -254,6 +255,8 @@ function SuccessCard({ onAnother }: { onAnother: () => void }) {
 
 // ---------- Shared form rendering for both Parse review & Manual ----------
 type DraftForm = {
+  po_number: string;
+  show_po_number: boolean;
   job_date: string;
   company_1: string;
   company_id: string | null;
@@ -281,7 +284,7 @@ const emptyDraft: DraftForm = {
   job_date: todayLocalISO(), company_1: "", company_id: null, tech_name: "", phone_no: "",
   address: "", job_type: "", installer_name: "", installer_id: null,
   price: "", parts: "", co_parts: "", office_parts: "",
-  payment: "", notes: "",
+  payment: "", notes: "", po_number: "", show_po_number: false,
 };
 
 function JobFields({
@@ -349,7 +352,11 @@ function JobFields({
         )}
       </Field>
     ),
-    po_number: () => null, // not in DraftForm; reserved
+    po_number: () => draft.show_po_number ? (
+      <Field key="po_number" label={labelOf("po_number", "PO #")}>
+        <Input value={draft.po_number} onChange={(e) => update("po_number", e.target.value)} />
+      </Field>
+    ) : null,
     phone_no: () => (
       <Field key="phone_no" label={labelOf("phone_no", "Phone") + (reqOf("phone_no") ? " *" : "")}>
         <Input value={draft.phone_no} required={reqOf("phone_no")} onChange={(e) => update("phone_no", e.target.value)} />
@@ -407,7 +414,7 @@ function JobFields({
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       {resolved
-        .filter((f) => visibleKey(f.key))
+        .filter((f) => visibleKey(f.key) || (f.key === "po_number" && draft.show_po_number))
         .map((f) => renderers[f.key]?.())}
 
       {visibleCustom.length > 0 && (
@@ -433,6 +440,7 @@ function buildPayload(draft: DraftForm, identity: TechIdentity | null, extra?: R
   const techName = identity?.tech_name || draft.tech_name || null;
   return {
     job_date: draft.job_date || null,
+    po_number: draft.po_number || null,
     company_id: draft.company_id,
     company_1: draft.company_1 || null,
     tech_name: techName,
@@ -490,9 +498,8 @@ function ParseTab({ opts, identity }: { opts: Options; identity: TechIdentity | 
         return;
       }
       const ex = data?.extracted || {};
-      const noteParts: string[] = [];
-      if (ex.customer_name) noteParts.push(`Customer: ${ex.customer_name}`);
-      if (ex.notes) noteParts.push(ex.notes);
+      const details = parsedJobDetails(ex);
+      setExtra((prev) => ({ ...prev, customerNameParsed: details.customerNameParsed }));
 
       // Apply local marketer rules (override AI guess if a rule matches)
       const ruleMatch = applyMarketerRules(
@@ -528,7 +535,9 @@ function ParseTab({ opts, identity }: { opts: Options; identity: TechIdentity | 
         co_parts: ex.co_parts != null ? String(ex.co_parts) : "",
         office_parts: ex.office_parts != null ? String(ex.office_parts) : "",
         payment: ex.payment || "",
-        notes: noteParts.join(" • "),
+        notes: details.notes,
+        po_number: details.po_number,
+        show_po_number: details.show_po_number,
       });
       setReviewOpen(true);
     } catch (e) {

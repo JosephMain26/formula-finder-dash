@@ -20,7 +20,7 @@ export type JobLite = Pick<
   | "job_type"
   | "created_at"
   | "extra_fields"
->;
+> & { po_number?: string | null };
 
 export type ParsedFields = {
   phone_no?: string;
@@ -113,7 +113,7 @@ export async function fetchCandidateJobs(): Promise<JobLite[]> {
   const { data, error } = await supabase
     .from("jobs")
     .select(
-      "id,job_date,phone_no,address,notes,tech_name,company,company_1,status,price,parts,co_parts,office_parts,payment,job_type,created_at,extra_fields"
+      "id,job_date,phone_no,address,notes,tech_name,company,company_1,status,price,parts,co_parts,office_parts,payment,job_type,created_at,extra_fields,po_number"
     )
     .gte("created_at", since)
     .order("created_at", { ascending: false })

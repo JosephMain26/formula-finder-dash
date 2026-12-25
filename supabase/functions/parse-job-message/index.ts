@@ -41,6 +41,9 @@ ${generalRules}
 
 Currency: numbers like "255$", "$255", "255" near words like "closed/total/price" are the price. "Parts 15$" means parts cost.
 Phone: extract digits, keep + prefix if present.
+Job reference: extract job_ref from Job ID, Job #, WO, W/O, Work order, PO, Ticket or Ref labels, including a nearby #12345. Return only the number/code, without the label or leading #. Leave empty when absent.
+Customer name: search the entire message, including the last/closing lines: "Name: John", "Customer - Dana Smith", "Thanks, John", or a name alone before/after the phone. A closing signature is a customer only when context supports that; never use a technician, marketer/company or dispatcher name. Leave empty if ambiguous.
+Notes: service details, time windows and instructions only. Do not repeat customer_name or job_ref in notes.
 Job type guess from keywords (e.g., "Garage Door Repair", "Plumbing", "Electrical").
 ${companies.length ? `Known marketers/companies: ${companies.join(", ")}.` : ""}
 ${technicians.length ? `Known technicians: ${technicians.join(", ")}.` : ""}
@@ -90,7 +93,8 @@ ${
               parameters: {
                 type: "object",
                 properties: {
-                  customer_name: { type: "string", description: "Customer's full name" },
+                  customer_name: { type: "string", description: "Customer's name anywhere in the message, including closing lines (Name: John, Customer - Dana Smith, Thanks, John) or a name alone near the phone. Never a technician, marketer/company or dispatcher; empty if uncertain." },
+                  job_ref: { type: "string", description: "Job/work-order reference after Job ID, Job #, WO, W/O, Work order, PO, Ticket or Ref; return only the number/code, without label or leading #, or empty if absent." },
                   phone_no: { type: "string", description: "Phone number" },
                   address: { type: "string", description: "Full street address" },
                   job_type: { type: "string", description: "Type of service (Garage Door Repair, Plumbing, etc.)" },

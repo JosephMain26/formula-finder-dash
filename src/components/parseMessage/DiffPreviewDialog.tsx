@@ -12,6 +12,7 @@ import type { JobLite } from "@/lib/jobMatching";
 
 type Parsed = {
   customer_name?: string;
+  po_number?: string;
   phone_no?: string;
   address?: string;
   job_type?: string;
@@ -26,6 +27,7 @@ type Parsed = {
 };
 
 type FieldKey =
+  | "po_number"
   | "phone_no"
   | "address"
   | "job_type"
@@ -39,6 +41,7 @@ type FieldKey =
   | "status";
 
 const FIELD_LABELS: Record<FieldKey, string> = {
+  po_number: "PO #",
   phone_no: "Phone",
   address: "Address",
   job_type: "Job type",
@@ -89,6 +92,7 @@ export function DiffPreviewDialog({
       : (job.status ?? "");
 
   const initial: Record<FieldKey, string> = {
+    po_number: fmt(parsed.po_number || job.po_number),
     phone_no: fmt(parsed.phone_no || job.phone_no),
     address: fmt(parsed.address || job.address),
     job_type: fmt(parsed.job_type || job.job_type),
@@ -103,6 +107,7 @@ export function DiffPreviewDialog({
   };
 
   const current: Record<FieldKey, string> = {
+    po_number: fmt(job.po_number),
     phone_no: fmt(job.phone_no),
     address: fmt(job.address),
     job_type: fmt(job.job_type),
