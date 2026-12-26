@@ -209,7 +209,7 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder='e.g. "Estimate for John Smith, 2 torsion springs and 1 hour labor $120, 10% off"'
-              className="min-h-48 flex-1 resize-none text-base leading-6"
+              className="h-[150px] min-h-[150px] shrink-0 resize-none overflow-y-auto text-base leading-6"
             />
             <div className="flex shrink-0 flex-col gap-2">
               <Button type="button" variant="outline" className="h-11" onClick={pasteFromClipboard} disabled={busy}>
@@ -232,7 +232,7 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); handleGenerate(); }
             }}
             placeholder='Tell me what to create — e.g. "Estimate for John Smith, 2 torsion springs and 1 hour labor $120, 10% off"'
-            className="resize-none"
+            className="h-[200px] min-h-[200px] shrink-0 resize-none overflow-y-auto"
           />
           <Button onClick={handleGenerate} disabled={busy} className="self-end shrink-0">
             <Sparkles className="h-4 w-4 mr-1.5" />
