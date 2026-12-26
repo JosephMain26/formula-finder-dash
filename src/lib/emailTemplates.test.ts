@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import { strict as assert } from "node:assert";
 import {
-  buildEmail, DEFAULT_EMAIL_TEMPLATES, docEmailVars, EMAIL_LOGO_URL, fillPlaceholders, renderEmailBody, resolveTemplate, templatesToStore, withEmailLogo,
+  buildEmail, DEFAULT_EMAIL_TEMPLATES, docEmailVars, EMAIL_LOGO_URL, buildEmailText, EMAIL_TEMPLATE_INFO, fillPlaceholders, placeholdersFor, renderEmailBody, resolveTemplate, templatesToStore, textToEmailHtml, withEmailLogo,
 } from "./emailTemplates";
 
 const doc = {
@@ -45,7 +45,7 @@ describe("email template placeholders", () => {
 describe("email template rendering", () => {
   it("adds one centered light logo header to every built email without changing its body", () => {
     assert.equal(EMAIL_LOGO_URL, "https://platform.jobztrack.com/logo-horizontal.png");
-    for (const key of ["estimate_client", "invoice_client", "estimate_approved_me"] as const) {
+    for (const key of ["estimate_client", "invoice_client", "estimate_approved_client", "estimate_approved_me"] as const) {
       const vars = docEmailVars(doc, "https://x.test/sign/abc");
       const { html } = buildEmail(null, key, vars);
       assert.equal((html.match(/data-jobz-email-logo=/g) || []).length, 1);
@@ -55,7 +55,7 @@ describe("email template rendering", () => {
       assert.ok(html.includes("height:auto"));
       assert.equal(withEmailLogo(html), html);
       assert.ok(html.endsWith(renderEmailBody(DEFAULT_EMAIL_TEMPLATES[key].body, vars,
-        key === "estimate_client" ? "Review & approve estimate" : key === "invoice_client" ? "View invoice" : "View estimate")));
+        EMAIL_TEMPLATE_INFO[key].linkLabel)));
     }
   });
 
@@ -102,5 +102,56 @@ describe("email template rendering", () => {
     const stored = templatesToStore({ ...DEFAULT_EMAIL_TEMPLATES, invoice_client: { subject: "Custom", body: DEFAULT_EMAIL_TEMPLATES.invoice_client.body } });
     assert.deepEqual(stored.estimate_client, { subject: "", body: "" });
     assert.deepEqual(stored.invoice_client, { subject: "Custom", body: "" });
+  });
+});
+
+describe("purpose and the review step", () => {
+  const link = "https://x.test/sign/abc";
+  const vars = docEmailVars(doc, link);
+
+  it("offers {purpose} only on the emails that send a document to the client", () => {
+    assert.ok(placeholdersFor("estimate_client").includes("purpose"));
+    assert.ok(placeholdersFor("invoice_client").includes("purpose"));
+    assert.ok(!placeholdersFor("estimate_approved_client").includes("purpose"));
+    assert.ok(!placeholdersFor("estimate_approved_me").includes("purpose"));
+  });
+
+  it("fills the purpose into the default estimate email as plain text with the link address", () => {
+    const { subject, text } = buildEmailText(null, "estimate_client", { ...vars, purpose: "replacing the broken torsion spring" });
+    assert.equal(subject, "Estimate EST-7 for your approval");
+    assert.equal(text, "Hi Dana,\n\nYour estimate EST-7 for $1,000.00 is ready.\nThis estimate is for replacing the broken torsion spring.\n\n" + link);
+  });
+
+  it("leaves the purpose line out when no purpose is given", () => {
+    const { text } = buildEmailText(null, "estimate_client", vars);
+    assert.equal(text, "Hi Dana,\n\nYour estimate EST-7 for $1,000.00 is ready.\n\n" + link);
+    assert.ok(!buildEmail(null, "estimate_client", vars).html.includes("This estimate is for"));
+  });
+
+  it("sends the reviewed text as the same HTML the template would produce, button and logo included", () => {
+    for (const key of ["estimate_client", "invoice_client"] as const) {
+      const v = { ...vars, purpose: "a new opener" };
+      const { text } = buildEmailText(null, key, v);
+      assert.equal(textToEmailHtml(text, link, EMAIL_TEMPLATE_INFO[key].linkLabel), buildEmail(null, key, v).html);
+    }
+  });
+
+  it("escapes hand-edited text and fills nothing into it", () => {
+    const html = textToEmailHtml("<b>Hi</b> {total}\n\nSee " + link + " today", link, "Open");
+    assert.ok(html.includes("&lt;b&gt;Hi&lt;/b&gt; {total}"));
+    assert.ok(html.includes(`See <a href="${link}"`));
+    assert.ok(!html.includes("<b>"));
+  });
+});
+
+describe("client thank-you after approval", () => {
+  it("thanks the client with the estimate number, total and a button to the signed estimate", () => {
+    const { subject, html } = buildEmail(null, "estimate_approved_client", docEmailVars(doc, "https://x.test/sign/abc"));
+    assert.equal(subject, "Thank you — estimate EST-7 approved");
+    assert.ok(html.includes("Thank you for approving estimate EST-7 for $1,000.00."));
+    assert.ok(html.includes("Next steps"));
+    assert.ok(html.includes('href="https://x.test/sign/abc"'));
+    assert.ok(html.includes("View your approved estimate"));
+    assert.equal(EMAIL_TEMPLATE_INFO.estimate_approved_client.side, "client");
   });
 });

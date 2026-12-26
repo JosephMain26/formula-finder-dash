@@ -41,3 +41,8 @@
 - [x] Reapplied sender notifications@noreply.jobztrack.com and logo URL https://platform.jobztrack.com/logo-horizontal.png; display name stays "Jobz Track".
 - [x] Set up email infrastructure for noreply.jobztrack.com; DNS verification is pending.
 - [ ] Waiting on DNS verification for noreply.jobztrack.com before sending from the new domain can be confirmed.
+
+# Estimate/invoice emails
+- [x] Review step before sending (To, Subject, Message, Purpose) with an AI purpose suggestion that learns from reworded sends.
+- [x] Client thank-you email after an estimate is approved, editable in Settings.
+- [ ] Waiting on user: add {purpose} to the saved custom estimate email in Settings so the purpose appears in it.

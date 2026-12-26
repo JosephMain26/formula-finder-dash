@@ -17,7 +17,7 @@ export function withEmailLogo(html: string): string {
   return header + html;
 }
 
-export type EmailTemplateKey = "estimate_client" | "invoice_client" | "estimate_approved_me";
+export type EmailTemplateKey = "estimate_client" | "invoice_client" | "estimate_approved_client" | "estimate_approved_me";
 
 export type EmailTemplate = { subject: string; body: string };
 export type EmailTemplates = Partial<Record<EmailTemplateKey, Partial<EmailTemplate>>>;
@@ -30,11 +30,15 @@ export const EMAIL_PLACEHOLDERS = [
 /** Extra placeholders that only make sense in the approval notice. */
 export const APPROVAL_PLACEHOLDERS = ["signer_name", "signed_at"] as const;
 
-export type EmailVars = Partial<Record<(typeof EMAIL_PLACEHOLDERS)[number] | (typeof APPROVAL_PLACEHOLDERS)[number], string>>;
+/** What the estimate/invoice is for, in the owner's words; only in the emails that send a document to the client. */
+export const PURPOSE_PLACEHOLDER = "purpose";
+
+export type EmailVars = Partial<Record<(typeof EMAIL_PLACEHOLDERS)[number] | (typeof APPROVAL_PLACEHOLDERS)[number] | typeof PURPOSE_PLACEHOLDER, string>>;
 
 export const EMAIL_TEMPLATE_INFO: Record<EmailTemplateKey, { label: string; side: "client" | "me"; linkLabel: string }> = {
   estimate_client: { label: "Estimate sent to client", side: "client", linkLabel: "Review & approve estimate" },
   invoice_client: { label: "Invoice sent to client", side: "client", linkLabel: "View invoice" },
+  estimate_approved_client: { label: "Estimate approved — client thank you", side: "client", linkLabel: "View your approved estimate" },
   estimate_approved_me: { label: "Estimate approved — notify me", side: "me", linkLabel: "View estimate" },
 };
 
@@ -42,11 +46,17 @@ export const EMAIL_TEMPLATE_INFO: Record<EmailTemplateKey, { label: string; side
 export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   estimate_client: {
     subject: "Estimate {doc_number} for your approval",
-    body: "Hi {client_name},\n\nYour estimate {doc_number} for {total} is ready.\n\n{link}",
+    body: "Hi {client_name},\n\nYour estimate {doc_number} for {total} is ready.\nThis estimate is for {purpose}.\n\n{link}",
   },
   invoice_client: {
     subject: "Invoice {doc_number}",
     body: "Hi {client_name},\n\nYour invoice {doc_number} for {total} is ready.\n\n{link}",
+  },
+  estimate_approved_client: {
+    subject: "Thank you — estimate {doc_number} approved",
+    body:
+      "Hi {client_name},\n\nThank you for approving estimate {doc_number} for {total}.\n\n" +
+      "Next steps: we will be in touch shortly to schedule the work.\n\n{link}\n\nThank you,\n{sender_company}",
   },
   estimate_approved_me: {
     subject: "Estimate {doc_number} approved by {signer_name}",
@@ -58,7 +68,8 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = 
 };
 
 export function placeholdersFor(key: EmailTemplateKey): string[] {
-  return key === "estimate_approved_me" ? [...EMAIL_PLACEHOLDERS, ...APPROVAL_PLACEHOLDERS] : [...EMAIL_PLACEHOLDERS];
+  if (key === "estimate_approved_me" || key === "estimate_approved_client") return [...EMAIL_PLACEHOLDERS, ...APPROVAL_PLACEHOLDERS];
+  return [...EMAIL_PLACEHOLDERS, PURPOSE_PLACEHOLDER];
 }
 
 /** Stored template with every empty field replaced by the built-in text. */
@@ -74,7 +85,7 @@ export function resolveTemplate(stored: EmailTemplates | null | undefined, key: 
 const PLACEHOLDER_RE = /\{([a-z_]+)\}/g;
 
 /** Replaces {name} placeholders; unknown names are left as typed, missing values become "". */
-export function fillPlaceholders(text: string, vars: EmailVars, known: readonly string[] = [...EMAIL_PLACEHOLDERS, ...APPROVAL_PLACEHOLDERS]): string {
+export function fillPlaceholders(text: string, vars: EmailVars, known: readonly string[] = [...EMAIL_PLACEHOLDERS, ...APPROVAL_PLACEHOLDERS, PURPOSE_PLACEHOLDER]): string {
   return text.replace(PLACEHOLDER_RE, (whole, name: string) =>
     known.includes(name) ? ((vars as Record<string, string | undefined>)[name] ?? "") : whole,
   );
@@ -89,17 +100,25 @@ function safeUrl(url: string | undefined): string {
   return /^https?:\/\//i.test(u) ? u : "";
 }
 
-/**
- * Plain text with line breaks → simple email HTML. Everything typed or filled in is escaped.
- * A line holding only {link} becomes a button; {link} inside a sentence becomes a normal link.
- */
-export function renderEmailBody(body: string, vars: EmailVars, linkLabel = "Open"): string {
-  const url = safeUrl(vars.link);
+/** With no purpose given, lines that mention {purpose} are left out instead of ending in a blank. */
+function dropEmptyPurpose(body: string, vars: EmailVars): string {
+  if ((vars.purpose || "").trim() || !body.includes("{purpose}")) return body;
+  return body
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .filter((line) => !line.includes("{purpose}"))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
+
+/** Paragraphs → email HTML. `token` marks the link: alone on a line it becomes a button, inside a sentence a normal link. */
+function renderParagraphs(body: string, link: string | undefined, linkLabel: string, token: string, fill: (part: string) => string): string {
+  const url = safeUrl(link);
   const inlineLink = url ? `<a href="${esc(url)}" style="color:#111827">${esc(url)}</a>` : "";
   const paragraphs = body.replace(/\r\n?/g, "\n").trim().split(/\n{2,}/);
   const html = paragraphs
     .map((p) => {
-      if (p.trim() === "{link}") {
+      if (token && p.trim() === token) {
         if (!url) return "";
         return (
           `<p style="margin:20px 0"><a href="${esc(url)}" style="display:inline-block;padding:10px 18px;background:#111827;color:#ffffff;text-decoration:none;border-radius:6px">${esc(linkLabel)}</a></p>` +
@@ -107,15 +126,42 @@ export function renderEmailBody(body: string, vars: EmailVars, linkLabel = "Open
         );
       }
       const lines = p.split("\n").map((line) =>
-        line
-          .split("{link}")
-          .map((part) => esc(fillPlaceholders(part, vars)))
-          .join(inlineLink),
+        (token ? line.split(token) : [line]).map((part) => esc(fill(part))).join(inlineLink),
       );
       return `<p style="margin:0 0 12px">${lines.join("<br>")}</p>`;
     })
     .join("");
   return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#ffffff;color:#111827">${html}</div>`;
+}
+
+/**
+ * Plain text with line breaks → simple email HTML. Everything typed or filled in is escaped.
+ * A line holding only {link} becomes a button; {link} inside a sentence becomes a normal link.
+ */
+export function renderEmailBody(body: string, vars: EmailVars, linkLabel = "Open"): string {
+  return renderParagraphs(dropEmptyPurpose(body, vars), vars.link, linkLabel, "{link}", (part) => fillPlaceholders(part, vars));
+}
+
+/** The same template as the plain text shown for review before sending: every placeholder filled, the link as its address. */
+export function renderEmailText(body: string, vars: EmailVars): string {
+  const withLink = { ...vars, link: safeUrl(vars.link) };
+  return fillPlaceholders(dropEmptyPurpose(body, vars), withLink)
+    .replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Subject + plain-text message for the review step. */
+export function buildEmailText(stored: EmailTemplates | null | undefined, key: EmailTemplateKey, vars: EmailVars): { subject: string; text: string } {
+  const t = resolveTemplate(stored, key);
+  const subject = fillPlaceholders(t.subject, vars).replace(/\s+/g, " ").trim().slice(0, 300);
+  return { subject: subject || fillPlaceholders(DEFAULT_EMAIL_TEMPLATES[key].subject, vars), text: renderEmailText(t.body, vars) };
+}
+
+/**
+ * Reviewed (possibly hand-edited) plain text → the email HTML that is sent. Nothing is filled in:
+ * the text is escaped as typed, and the document's link address becomes the button / link again.
+ */
+export function textToEmailHtml(text: string, link: string | undefined, linkLabel = "Open"): string {
+  return withEmailLogo(renderParagraphs(text, link, linkLabel, safeUrl(link), (part) => part));
 }
 
 /** Subject + HTML for one template, falling back to the built-in text for empty fields. */
@@ -177,6 +223,7 @@ export const SAMPLE_EMAIL_VARS: EmailVars = {
   my_company_phone: "(555) 123-4567",
   signer_name: "John Smith",
   signed_at: "1/5/2027, 2:30:00 PM",
+  purpose: "replacing the broken torsion spring on your garage door",
 };
 
 /** What to store: fields equal to the built-in text are saved empty so later default changes still apply. */

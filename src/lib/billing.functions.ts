@@ -73,7 +73,7 @@ export const signDocument = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: doc, error } = await (supabaseAdmin as any)
       .from("billing_documents")
-      .select("id, kind, doc_number, client_name, total, job_id, created_by, status, signed_at, share_expires_at, due_date, amount_paid, sender_name, sender_phone, deposit_enabled, deposit_type, deposit_value, deposit_paid, deposit_paid_at, deposit_payment_method")
+      .select("id, kind, doc_number, client_name, client_email, total, job_id, created_by, status, signed_at, share_expires_at, due_date, amount_paid, sender_name, sender_phone, deposit_enabled, deposit_type, deposit_value, deposit_paid, deposit_paid_at, deposit_payment_method")
       .eq("share_token", data.token)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -178,6 +178,47 @@ export const signDocument = createServerFn({ method: "POST" })
       }
     } catch (notifyErr) {
       console.error("Failed to send estimate approval notification:", notifyErr);
+    }
+
+    // Thank the client (best-effort; one email per document, separate from the internal notice above).
+    try {
+      const clientEmail = String(doc.client_email || "").trim().toLowerCase();
+      if (doc.kind === "estimate" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clientEmail)) {
+        const { buildEmail, docEmailVars, EMAIL_TEMPLATES_KEY } = await import("@/lib/emailTemplates");
+        const { data: setting } = await (supabaseAdmin as any)
+          .from("app_settings").select("value").eq("key", EMAIL_TEMPLATES_KEY).maybeSingle();
+        let jobDeposit = null;
+        if (doc.job_id) {
+          const { data: job } = await (supabaseAdmin as any)
+            .from("jobs").select("deposit_received, deposit_amount, deposit_date, deposit_payment_method").eq("id", doc.job_id).maybeSingle();
+          jobDeposit = job ?? null;
+        }
+        let origin = "";
+        try { origin = new URL(getRequest().url).origin; } catch { origin = ""; }
+        const { subject, html } = buildEmail(setting?.value?.templates, "estimate_approved_client", {
+          ...docEmailVars(
+            {
+              ...doc,
+              total: Number(doc.total) || 0,
+              amount_paid: Number(doc.amount_paid) || 0,
+              deposit_enabled: !!doc.deposit_enabled,
+              deposit_type: doc.deposit_type === "amount" ? "amount" : "percent",
+              deposit_value: doc.deposit_value == null ? 50 : Number(doc.deposit_value) || 0,
+              deposit_paid: !!doc.deposit_paid,
+            },
+            origin ? `${origin}/sign/${data.token}` : "",
+            jobDeposit,
+          ),
+          signer_name: data.fullName,
+          signed_at: new Date().toLocaleString("en-US"),
+        });
+        await (await import("@/lib/emailQueue.server")).queueAppEmail(supabaseAdmin, {
+          to: clientEmail, subject, html, label: "estimate_approved_client",
+          idempotencyKey: `estimate-approved-client-${doc.id}`,
+        });
+      }
+    } catch (thanksErr) {
+      console.error("Failed to send estimate approval thank-you:", thanksErr);
     }
 
     return { ok: true as const };

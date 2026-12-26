@@ -574,6 +574,42 @@ export type Database = {
         }
         Relationships: []
       }
+      email_purpose_examples: {
+        Row: {
+          ai_suggestion: string
+          created_at: string
+          doc_id: string | null
+          final_purpose: string
+          id: string
+          items_summary: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_suggestion?: string
+          created_at?: string
+          doc_id?: string | null
+          final_purpose: string
+          id?: string
+          items_summary?: string
+        }
+        Update: {
+          ai_suggestion?: string
+          created_at?: string
+          doc_id?: string | null
+          final_purpose?: string
+          id?: string
+          items_summary?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_purpose_examples_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "billing_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_send_log: {
         Row: {
           created_at: string
