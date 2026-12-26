@@ -135,8 +135,14 @@ export const signDocument = createServerFn({ method: "POST" })
           .from("profiles")
           .select("email")
           .in("id", Array.from(ids));
+        // The client must only ever receive the estimate_approved_client thank-you email.
+        const clientEmail = String(doc.client_email || "").trim().toLowerCase();
         const emails = Array.from(
-          new Set(((profs as any[]) || []).map((p) => (p.email || "").trim().toLowerCase()).filter(Boolean)),
+          new Set(
+            ((profs as any[]) || [])
+              .map((p) => (p.email || "").trim().toLowerCase())
+              .filter((e) => e && e !== clientEmail),
+          ),
         );
         const { buildEmail, docEmailVars, EMAIL_TEMPLATES_KEY } = await import("@/lib/emailTemplates");
         const { data: setting } = await (supabaseAdmin as any)
