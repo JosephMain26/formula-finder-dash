@@ -48,6 +48,8 @@ interface Props {
   onDraftReady: (draft: SmartDraftResult) => void;
 }
 
+const PROMPT_MAX = 1000;
+
 /** Height and top of the area above the on-screen keyboard, so the sheet's button stays visible while typing. */
 function useVisibleViewport(active: boolean) {
   const [box, setBox] = useState<{ height: number; top: number } | null>(null);
@@ -132,6 +134,7 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
   async function handleGenerate() {
     const text = prompt.trim();
     if (text.length < 3) { toast.error("Describe the estimate or invoice you want to create."); return; }
+    if (text.length > PROMPT_MAX) { toast.error(`Please keep your request to ${PROMPT_MAX} characters or fewer.`); return; }
     setBusy(true);
     try {
       const res = await runParse({
@@ -206,11 +209,15 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
             </div>
             <Textarea
               autoFocus
+              maxLength={PROMPT_MAX}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder='e.g. "Estimate for John Smith, 2 torsion springs and 1 hour labor $120, 10% off"'
               className="h-[150px] min-h-[150px] shrink-0 resize-none overflow-y-auto text-base leading-6"
             />
+            <div className="-mt-2 text-right text-[11px] text-muted-foreground">
+              {prompt.length}/{PROMPT_MAX} characters
+            </div>
             <div className="flex shrink-0 flex-col gap-2">
               <Button type="button" variant="outline" className="h-11" onClick={pasteFromClipboard} disabled={busy}>
                 <ClipboardPaste className="h-4 w-4 mr-1.5" /> Paste
@@ -223,21 +230,27 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
           </SheetContent>
         </Sheet>
 
-        <div className="hidden lg:flex flex-row gap-2">
-          <Textarea
-            rows={4}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); handleGenerate(); }
-            }}
-            placeholder='Tell me what to create — e.g. "Estimate for John Smith, 2 torsion springs and 1 hour labor $120, 10% off"'
-            className="h-[200px] min-h-[200px] shrink-0 resize-none overflow-y-auto"
-          />
-          <Button onClick={handleGenerate} disabled={busy} className="self-end shrink-0">
-            <Sparkles className="h-4 w-4 mr-1.5" />
-            {busy ? "Building…" : "Create with AI"}
-          </Button>
+        <div className="hidden lg:block space-y-1">
+          <div className="flex flex-row gap-2">
+            <Textarea
+              rows={4}
+              maxLength={PROMPT_MAX}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); handleGenerate(); }
+              }}
+              placeholder='Tell me what to create — e.g. "Estimate for John Smith, 2 torsion springs and 1 hour labor $120, 10% off"'
+              className="h-[200px] min-h-[200px] shrink-0 resize-none overflow-y-auto"
+            />
+            <Button onClick={handleGenerate} disabled={busy} className="self-end shrink-0">
+              <Sparkles className="h-4 w-4 mr-1.5" />
+              {busy ? "Building…" : "Create with AI"}
+            </Button>
+          </div>
+          <div className="text-right text-[11px] text-muted-foreground">
+            {prompt.length}/{PROMPT_MAX} characters
+          </div>
         </div>
 
         {pendingDraft && matches.length > 0 && (

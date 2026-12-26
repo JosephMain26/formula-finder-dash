@@ -104,11 +104,13 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
   const [creatingClient, setCreatingClient] = useState(false);
   const [senders, setSenders] = useState<SenderProfile[]>([]);
   const [senderOpen, setSenderOpen] = useState(false);
+  const [clientOpen, setClientOpen] = useState(false);
   const [saveSender, setSaveSender] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setAddingClient(false);
+    setClientOpen(false);
     setSaveSender(false);
     loadSenderProfiles().then(setSenders).catch(() => setSenders([]));
     (supabase as any).from("clients").select("id,name,phone,email,address").order("name")
@@ -169,6 +171,9 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
   const senderLabel =
     senders.find((p) => p.id === form.sender_profile_id)?.name ||
     (form.sender_name?.trim() ? "Custom sender" : "My business (default)");
+  const clientLabel = form.client_id
+    ? clients.find((c) => c.id === form.client_id)?.name || form.client_name || "Select client"
+    : "— None —";
 
   /** Fill the sender fields from a saved profile, or clear them to use the default business header. */
   function pickSender(p: SenderProfile | null) {
@@ -185,6 +190,22 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
   }
 
   const set = <K extends keyof BillingDoc>(k: K, v: BillingDoc[K]) => setForm((p) => ({ ...p, [k]: v }));
+
+  function pickClient(c: ClientRow | null) {
+    if (!c) {
+      set("client_id", null);
+    } else {
+      setForm((p) => ({
+        ...p,
+        client_id: c.id,
+        client_name: c.name,
+        client_email: c.email,
+        client_phone: c.phone,
+        client_address: c.address,
+      }));
+    }
+    setClientOpen(false);
+  }
 
   function updateItem(idx: number, patch: Partial<BillingItem>) {
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
@@ -386,24 +407,34 @@ export function DocumentEditorDialog({ kind, doc, trigger, open: controlledOpen,
                 <UserPlus className="h-3 w-3 mr-1" /> {addingClient ? "Cancel" : "New client"}
               </Button>
             </div>
-            <Select
-              value={form.client_id || "__none__"}
-              onValueChange={(id) => {
-                if (id === "__none__") { set("client_id", null); return; }
-                const c = clients.find((x) => x.id === id);
-                setForm((p) => ({
-                  ...p, client_id: id,
-                  client_name: c?.name ?? null, client_email: c?.email ?? null,
-                  client_phone: c?.phone ?? null, client_address: c?.address ?? null,
-                }));
-              }}
-            >
-              <SelectTrigger><SelectValue placeholder="Select client" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">— None —</SelectItem>
-                {clients.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <Popover open={clientOpen} onOpenChange={setClientOpen}>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="outline" className="w-full justify-between font-normal">
+                  <span className="truncate">{clientLabel}</span>
+                  <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] p-0">
+                <Command>
+                  <CommandInput placeholder="Search name, phone or email…" />
+                  <CommandList>
+                    <CommandEmpty>No client found.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem value="__none__" onSelect={() => pickClient(null)}>— None —</CommandItem>
+                      {clients.map((c) => (
+                        <CommandItem
+                          key={c.id}
+                          value={`${c.name} ${c.phone ?? ""} ${c.email ?? ""} ${c.id}`}
+                          onSelect={() => pickClient(c)}
+                        >
+                          <span className="truncate">{c.name}</span>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
             {addingClient && (
               <div className="mt-2 rounded-md border bg-muted/40 p-2.5 space-y-2">
                 <Input placeholder="Client name *" value={newClient.name} onChange={(e) => setNewClient((p) => ({ ...p, name: e.target.value }))} className="h-8 text-xs" />

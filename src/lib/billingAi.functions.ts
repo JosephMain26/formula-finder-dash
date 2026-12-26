@@ -4,7 +4,7 @@ import { GatewayError, streamResponse } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 
 const InputSchema = z.object({
-  prompt: z.string().trim().min(3).max(4000),
+  prompt: z.string().trim().min(3).max(1000, "Please keep your request to 1000 characters or fewer."),
   products: z
     .array(
       z.object({
