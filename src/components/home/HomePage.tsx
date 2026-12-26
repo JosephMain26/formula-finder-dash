@@ -468,9 +468,12 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
       <header className="border-b bg-card">
         <div className="mx-auto flex max-w-[1600px] flex-col gap-3 px-3 py-4 sm:px-6 xl:flex-row xl:items-end xl:justify-between">
           <div className="min-w-0">
-            <h1 className="truncate font-display text-xl font-semibold tracking-tight sm:text-2xl">
-              {jobsOnly ? "Jobs" : `${greeting}${firstName ? `, ${firstName}` : ""}`}
-            </h1>
+            <div className="flex min-w-0 items-start gap-2">
+              <h1 className="min-w-0 flex-1 truncate font-display text-xl font-semibold tracking-tight sm:text-2xl">
+                {jobsOnly ? "Jobs" : `${greeting}${firstName ? `, ${firstName}` : ""}`}
+              </h1>
+              {belowLg && <div className="shrink-0"><AlertsBell /></div>}
+            </div>
             <p className="mt-1 text-sm text-muted-foreground">
               {dateLabel} · {todayJobs.length} {todayJobs.length === 1 ? "job" : "jobs"} today
             </p>
@@ -490,7 +493,6 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
                 <Settings2 className="mr-2 h-4 w-4" /> {customizing ? "Done" : "Customize"}
               </Button>
             )}
-            {belowLg && <AlertsBell />}
             <Button variant="secondary" onClick={() => setParseOpen(true)}>
               <Sparkles className="mr-2 h-4 w-4" /> Parse message
             </Button>
