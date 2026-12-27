@@ -9,6 +9,8 @@ export interface InvoicePayment {
   check_no?: string | null;
   note?: string | null;
   created_at?: string | null;
+  /** Name of the person who recorded it (staff views only). */
+  collected_by_name?: string | null;
 }
 
 export type PaymentStatus = "Paid" | "Payment Overdue" | "Partially paid" | "Payment Due";

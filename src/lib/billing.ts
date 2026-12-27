@@ -550,7 +550,7 @@ export async function convertToInvoice(estimate: BillingDoc): Promise<string> {
 // ---------- invoice payments ----------
 export async function loadInvoicePayments(docId: string): Promise<InvoicePayment[]> {
   const { data, error } = await (supabase as any)
-    .from("invoice_payments").select("id, amount, method, paid_at, check_no, note, created_at")
+    .from("invoice_payments").select("id, amount, method, paid_at, check_no, note, created_at, collected_by_name")
     .eq("document_id", docId).order("paid_at").order("created_at");
   if (error) throw error;
   return ((data as any[]) || []).map((r) => ({ ...r, amount: num(r.amount) })) as InvoicePayment[];

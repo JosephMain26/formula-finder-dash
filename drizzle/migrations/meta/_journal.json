@@ -134,6 +134,13 @@
       "when": 1798351728603,
       "tag": "0018_invoice_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798352476345,
+      "tag": "0019_invoice_payment_job_sync",
+      "breakpoints": true
     }
   ]
 }

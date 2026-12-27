@@ -316,6 +316,7 @@ export function JobDialog({ onJobSaved, job, trigger, open: controlledOpen, onOp
           check_front_url: isCheck ? (p.check_front_url || null) : null,
           check_back_url: isCheck ? (p.check_back_url || null) : null,
           date: p.date || null,
+          ...(p.collected_by ? { collected_by: p.collected_by } : {}),
         };
       });
   }
@@ -1167,6 +1168,7 @@ export function JobDialog({ onJobSaved, job, trigger, open: controlledOpen, onOp
                       </div>
                     </div>
 
+                    {p.collected_by && <p className="text-xs text-muted-foreground">Collected by {p.collected_by}</p>}
                     {isCheck && (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div className="md:col-span-2">

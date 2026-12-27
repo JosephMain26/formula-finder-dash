@@ -15,6 +15,8 @@ export type JobPayment = {
   check_front_url?: string | null;
   check_back_url?: string | null;
   date?: string | null;
+  /** Name of the person who recorded it (set for payments recorded on the linked invoice). */
+  collected_by?: string | null;
 };
 
 const num = (v: unknown) => {

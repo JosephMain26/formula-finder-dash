@@ -1,4 +1,5 @@
 /** "Needs attention" on the home page and the matching filters on Billing. Pure. */
+import { paymentStatus } from "@/lib/invoicePayments";
 
 export type AttentionKey = "awaiting" | "overdue" | "deposit";
 
@@ -15,6 +16,8 @@ export type AttentionDoc = {
   deposit_enabled: boolean;
   deposit_paid: boolean;
   job_id: string | null;
+  /** Amount still owed on an invoice; when unknown, an invoice not marked paid counts as owing. */
+  balance?: number;
 };
 
 /** Which Billing tab a filter belongs to; deposits can sit on either kind. */
@@ -28,7 +31,11 @@ export function attentionKind(key: AttentionKey): "estimate" | "invoice" | null 
  */
 export function needsAttention(doc: AttentionDoc, key: AttentionKey, today: string, jobsWithDeposit: ReadonlySet<string> = new Set()): boolean {
   if (key === "awaiting") return doc.kind === "estimate" && doc.status === "sent";
-  if (key === "overdue") return doc.kind === "invoice" && doc.status !== "paid" && !!doc.due_date && doc.due_date < today;
+  // Same rule as the "Payment Overdue" pill: balance > 0 and the due date has passed.
+  if (key === "overdue") {
+    const balance = doc.balance ?? (doc.status === "paid" ? 0 : 1);
+    return paymentStatus(doc, { paid: 0, balance }, today) === "Payment Overdue";
+  }
   if (!doc.deposit_enabled || doc.deposit_paid) return false;
   if (doc.job_id && jobsWithDeposit.has(doc.job_id)) return false;
   // Drafts and declined estimates ask for nothing yet; an invoiced estimate hands its deposit to the invoice.

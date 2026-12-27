@@ -1183,6 +1183,7 @@ export type Database = {
         Row: {
           amount: number
           check_no: string | null
+          collected_by_name: string | null
           created_at: string
           created_by: string | null
           document_id: string
@@ -1195,6 +1196,7 @@ export type Database = {
         Insert: {
           amount: number
           check_no?: string | null
+          collected_by_name?: string | null
           created_at?: string
           created_by?: string | null
           document_id: string
@@ -1206,6 +1208,7 @@ export type Database = {
         Update: {
           amount?: number
           check_no?: string | null
+          collected_by_name?: string | null
           created_at?: string
           created_by?: string | null
           document_id?: string
@@ -2420,6 +2423,7 @@ export type Database = {
       }
     }
     Functions: {
+      can_record_invoice_payment: { Args: { _doc: string }; Returns: boolean }
       can_view_all_jobs: { Args: { _user_id: string }; Returns: boolean }
       current_user_tech_name: {
         Args: Record<PropertyKey, never>

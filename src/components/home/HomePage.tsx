@@ -32,6 +32,8 @@ import { loadUserPrefs, saveUserPrefs, getPref } from "@/lib/userPrefs";
 import { loadStatuses } from "@/lib/jobSchema";
 import { followupState, isQuoteJob, loadFollowupDelay, nextFollowup, todayStr } from "@/lib/quotes";
 import { attentionCounts, type AttentionDoc } from "@/lib/homeAttention";
+import { loadDocuments } from "@/lib/billing";
+import { invoiceBalance } from "@/lib/invoicePayments";
 import {
   DEFAULT_CHART, EMPTY_FILTERS, MAX_CHARTS, addChart, addWidget, allowedWidgets, canUseCharts, defaultWidgets, filtersFor,
   isChartWidget, isStatWidget, moveWidget, pickStartView, removeWidget, resizeWidget, sanitizeFilters, sanitizeViewConfig,
@@ -228,8 +230,9 @@ export function HomePage({ jobsOnly = false }: { jobsOnly?: boolean }) {
   const showsBilling = isAdmin && !jobsOnly;
   useEffect(() => {
     if (!showsBilling) { setBillingDocs(null); return; }
-    supabase.from("billing_documents").select("kind, status, due_date, deposit_enabled, deposit_paid, job_id")
-      .then(({ data }) => setBillingDocs((data as AttentionDoc[] | null) ?? []));
+    loadDocuments().then((docs) => setBillingDocs(docs.map((d) => ({
+      ...d, balance: invoiceBalance(d, d.total, d.payments_total ?? 0, d.job_deposit).balance,
+    })))).catch(() => setBillingDocs([]));
   }, [showsBilling]);
 
   const uniqueValues = useMemo(() => {

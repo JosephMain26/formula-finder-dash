@@ -156,7 +156,7 @@ function BillingPage() {
     });
   }, [attention]);
   const attentionDocs = useMemo(
-    () => (attention ? docs.filter((d) => needsAttention(d, attention, todayStr(), jobsWithDeposit)) : []),
+    () => (attention ? docs.filter((d) => needsAttention({ ...d, balance: payInfo(d).balance }, attention, todayStr(), jobsWithDeposit)) : []),
     [docs, attention, jobsWithDeposit],
   );
   useEffect(() => {

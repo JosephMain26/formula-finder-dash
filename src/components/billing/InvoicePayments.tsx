@@ -17,7 +17,7 @@ import { invoiceBalance, paymentLabel, paymentsTotal, type InvoiceBalance, type 
 export function InvoicePaymentLines({ deposit, balance, payments, onDelete }: {
   deposit: DepositSummary;
   balance: InvoiceBalance;
-  payments: Pick<InvoicePayment, "id" | "amount" | "method" | "paid_at" | "check_no">[];
+  payments: Pick<InvoicePayment, "id" | "amount" | "method" | "paid_at" | "check_no" | "collected_by_name">[];
   /** Staff only: shows a delete button next to each payment. */
   onDelete?: (p: InvoicePayment) => void;
 }) {
@@ -34,7 +34,7 @@ export function InvoicePaymentLines({ deposit, balance, payments, onDelete }: {
       {payments.length > 0 && <div className="pt-1 text-xs text-muted-foreground">Payments</div>}
       {payments.map((p) => (
         <div key={p.id} className="flex items-center justify-between gap-2">
-          <span className="min-w-0 break-words text-muted-foreground">{paymentLabel(p)}</span>
+          <span className="min-w-0 break-words text-muted-foreground">{paymentLabel(p)}{p.collected_by_name ? ` · Collected by ${p.collected_by_name}` : ""}</span>
           <span className="flex shrink-0 items-center gap-1">
             -{money(p.amount)}
             {onDelete && (

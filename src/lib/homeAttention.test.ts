@@ -18,6 +18,9 @@ describe("needs attention", () => {
     assert.equal(needsAttention(doc({ kind: "invoice", status: "unpaid", due_date: TODAY }), "overdue", TODAY), false);
     assert.equal(needsAttention(doc({ kind: "invoice", status: "paid", due_date: "2026-12-01" }), "overdue", TODAY), false);
     assert.equal(needsAttention(doc({ kind: "invoice", status: "unpaid" }), "overdue", TODAY), false);
+    assert.equal(needsAttention(doc({ kind: "invoice", status: "unpaid", due_date: "2026-12-20", balance: 0 }), "overdue", TODAY), false);
+    assert.equal(needsAttention(doc({ kind: "invoice", status: "paid", due_date: "2026-12-20", balance: 40 }), "overdue", TODAY), true);
+    assert.equal(needsAttention(doc({ kind: "invoice", status: "draft", due_date: "2026-12-20", balance: 40 }), "overdue", TODAY), false);
   });
 
   it("counts requested deposits that nobody has paid, on the document or on its job", () => {
