@@ -15,7 +15,7 @@ const InputSchema = z.object({
         unit: z.string().nullable(),
       }),
     )
-    .max(300),
+    .max(1000),
   clients: z
     .array(
       z.object({
@@ -26,7 +26,7 @@ const InputSchema = z.object({
         address: z.string().nullable(),
       }),
     )
-    .max(300),
+    .max(1000),
 });
 
 const ParsedSchema = z.object({

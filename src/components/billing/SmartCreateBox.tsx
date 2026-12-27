@@ -49,6 +49,22 @@ interface Props {
 }
 
 const PROMPT_MAX = 1000;
+const CLIENT_MATCH_LIMIT = 50;
+
+function matchingClientsForPrompt(prompt: string, clients: ClientRef[]) {
+  const promptWords = new Set(
+    (prompt.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => word.length >= 3),
+  );
+  if (promptWords.size === 0) return [];
+
+  return clients
+    .filter((client) => {
+      const searchable = [client.name, client.email, client.phone].filter(Boolean).join(" ").toLowerCase();
+      const words = searchable.match(/[\p{L}\p{N}]+/gu) ?? [];
+      return words.some((word) => word.length >= 3 && promptWords.has(word));
+    })
+    .slice(0, CLIENT_MATCH_LIMIT);
+}
 
 /** Height and top of the area above the on-screen keyboard, so the sheet's button stays visible while typing. */
 function useVisibleViewport(active: boolean) {
@@ -143,7 +159,7 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
           products: products.filter((p) => p.active).map((p) => ({
             id: p.id, name: p.name, sku: p.sku, unit_price: Number(p.unit_price) || 0, unit: p.unit,
           })),
-          clients: clients.map((c) => ({
+          clients: matchingClientsForPrompt(text, clients).map((c) => ({
             id: c.id, name: c.name, email: c.email, phone: c.phone, address: c.address,
           })),
         },
