@@ -9,8 +9,7 @@ import { SignaturePad } from "@/components/billing/SignaturePad";
 import { getPublicDocument, signDocument } from "@/lib/billing.functions";
 import { AddressMap } from "@/components/billing/AddressMap";
 import { DepositLines, SenderHeader } from "@/components/billing/DepositLines";
-import { InvoicePaymentLines } from "@/components/billing/InvoicePayments";
-import { StatusPill } from "@/components/StatusBadge";
+import { InvoicePaymentLines, InvoiceStatusBox } from "@/components/billing/InvoicePayments";
 import { invoiceBalance, paymentStatus, paymentsTotal, type InvoicePayment } from "@/lib/invoicePayments";
 import { depositSummary, type DepositType, type JobDeposit } from "@/lib/deposit";
 import { computeTotals, docDiscountAmounts, itemDiscount, itemGross, money, type BillingItem, type DiscountRule } from "@/lib/billing";
@@ -162,11 +161,18 @@ function SignPage() {
       <div className="mx-auto max-w-2xl space-y-4">
         <Card>
           {doc.sender_name && <div className="px-6 pt-6 text-sm"><SenderHeader d={doc} /></div>}
+          {!isEstimate && payStatus && (
+            <div className="px-6 pt-4">
+              <InvoiceStatusBox
+                status={payStatus} total={totals.total} balance={pay} payments={payments}
+                dueDate={doc.due_date} today={new Date().toLocaleDateString("en-CA")}
+              />
+            </div>
+          )}
           <CardHeader className="flex flex-row items-start justify-between gap-2">
             <div>
               <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
                 {titleLabel} {doc.doc_number}
-                {payStatus && <StatusPill status={payStatus} />}
               </CardTitle>
               <p className="text-sm text-muted-foreground">
                 For {doc.client_name || "you"} · Issued {doc.issue_date || "—"}

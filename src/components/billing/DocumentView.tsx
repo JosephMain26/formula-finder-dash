@@ -12,8 +12,7 @@ import { DepositLines, SenderHeader } from "./DepositLines";
 import { depositSummary, type JobDeposit } from "@/lib/deposit";
 import { loadPaymentMethods, type PaymentMethod } from "@/lib/settings";
 import { ProductPhotoThumb } from "./ProductPhotoThumb";
-import { InvoicePaymentLines, RecordPaymentDialog } from "./InvoicePayments";
-import { StatusPill } from "@/components/StatusBadge";
+import { InvoicePaymentLines, InvoiceStatusBox, RecordPaymentDialog } from "./InvoicePayments";
 import { invoiceBalance, paymentStatus, paymentsTotal, type InvoicePayment } from "@/lib/invoicePayments";
 import {
   computeTotals, deleteInvoicePayment, docDiscountAmounts, itemGross, itemDiscount, loadDocumentById, loadInvoicePayments, loadItems, loadJobDeposit, money, recordDeposit,
@@ -184,6 +183,12 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
 
         <div id="billing-print" className="space-y-4 text-sm">
           <SenderHeader d={doc} />
+          {isInvoice && payStatus && (
+            <InvoiceStatusBox
+              status={payStatus} total={totals.total} balance={pay} payments={payments}
+              dueDate={doc.due_date} today={new Date().toLocaleDateString("en-CA")}
+            />
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <div className="text-xs text-muted-foreground">Billed to</div>
@@ -195,9 +200,7 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
             <div className="text-right">
               <div>Issued: {doc.issue_date || "—"}</div>
               <div>{doc.kind === "invoice" ? "Due" : "Valid until"}: {doc.due_date || "—"}</div>
-              {payStatus
-                ? <div className="mt-1"><StatusPill status={payStatus} /></div>
-                : <div className="capitalize">Status: {doc.status}</div>}
+              {!payStatus && <div className="capitalize">Status: {doc.status}</div>}
             </div>
           </div>
 

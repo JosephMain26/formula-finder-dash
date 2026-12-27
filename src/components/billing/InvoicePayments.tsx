@@ -11,7 +11,7 @@ import {
   loadDocumentById, loadInvoicePayments, loadJobDeposit, money, recordInvoicePayment, type BillingDoc,
 } from "@/lib/billing";
 import type { DepositSummary } from "@/lib/deposit";
-import { invoiceBalance, paymentLabel, paymentsTotal, type InvoiceBalance, type InvoicePayment } from "@/lib/invoicePayments";
+import { invoiceBalance, latestPayment, paymentLabel, paymentsTotal, type InvoiceBalance, type InvoicePayment, type PaymentStatus } from "@/lib/invoicePayments";
 
 /** Totals block of an invoice below "Total": earlier deposit, each payment and the balance due (staff view, client link, print). */
 export function InvoicePaymentLines({ deposit, balance, payments, onDelete }: {
@@ -56,6 +56,50 @@ export function InvoicePaymentLines({ deposit, balance, payments, onDelete }: {
       )}
       <div className="flex justify-between gap-2 border-t pt-1 font-semibold"><span>Balance due</span><span>{money(balance.balance)}</span></div>
     </>
+  );
+}
+
+const INVOICE_STATUS_TONES: Record<PaymentStatus, { background: string; border: string; label: string; labelColor: string }> = {
+  Paid: { background: "#ECFDF3", border: "#ABEFC6", label: "PAID IN FULL", labelColor: "#067647" },
+  "Partially paid": { background: "#FFFAEB", border: "#FEDF89", label: "PARTIALLY PAID", labelColor: "#B54708" },
+  "Payment Overdue": { background: "#FEF3F2", border: "#FECDCA", label: "PAYMENT OVERDUE", labelColor: "#B42318" },
+  "Payment Due": { background: "#EFF4FF", border: "#B2CCFF", label: "PAYMENT DUE", labelColor: "#2563EB" },
+};
+
+/** Invoice payment status shown below the sender header in staff, client and printed views. */
+export function InvoiceStatusBox({ status, total, balance, payments, dueDate, today }: {
+  status: PaymentStatus;
+  total: number;
+  balance: InvoiceBalance;
+  payments: InvoicePayment[];
+  dueDate: string | null;
+  today: string;
+}) {
+  const tone = INVOICE_STATUS_TONES[status];
+  const last = latestPayment(payments);
+  let amount = money(balance.balance);
+  let detail = `Due by ${dueDate || "—"}. Balance due: ${money(balance.balance)}`;
+  if (status === "Paid") {
+    amount = money(total);
+    detail = last
+      ? `Paid ${last.paid_at}${last.method ? ` by ${last.method}` : ""}. Balance due: $0.00`
+      : "Paid in full. Balance due: $0.00";
+  } else if (status === "Partially paid") {
+    amount = `${money(balance.balance)} due`;
+    detail = `${money(balance.paid)} of ${money(total)} paid. Due ${dueDate || "—"}`;
+  } else if (status === "Payment Overdue") {
+    const days = dueDate
+      ? Math.max(1, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${dueDate}T00:00:00Z`)) / 86400000))
+      : 0;
+    amount = `${money(balance.balance)} due`;
+    detail = `Was due ${dueDate || "—"} · ${days} ${days === 1 ? "day" : "days"} late`;
+  }
+  return (
+    <div className="w-full rounded-xl border p-4 [print-color-adjust:exact]" style={{ backgroundColor: tone.background, borderColor: tone.border }}>
+      <div className="text-xs font-medium uppercase tracking-wider" style={{ color: tone.labelColor }}>{tone.label}</div>
+      <div className="mt-1 text-2xl font-semibold" style={{ color: "#1E1B4B" }}>{amount}</div>
+      <div className="mt-1 text-sm" style={{ color: "#667085" }}>{detail}</div>
+    </div>
   );
 }
 
