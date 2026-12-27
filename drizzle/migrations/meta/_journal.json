@@ -141,6 +141,13 @@
       "when": 1798352476345,
       "tag": "0019_invoice_payment_job_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798353388705,
+      "tag": "0020_fix_invoice_payment_delete_alias",
+      "breakpoints": true
     }
   ]
 }
