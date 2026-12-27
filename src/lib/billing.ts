@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { DepositType, JobDeposit } from "@/lib/deposit";
+import { invoiceBalance, latestPayment, paymentsTotal, type InvoicePayment } from "@/lib/invoicePayments";
 
 export type DocKind = "estimate" | "invoice";
 export type DiscountType = "none" | "fixed" | "percent";
@@ -75,6 +76,9 @@ export interface BillingDoc {
   deposit_paid_at: string | null;
   deposit_payment_method: string | null;
   created_at?: string;
+  /** Only set by `loadDocuments`: sum of the recorded payments and the linked job's deposit, for list balances. */
+  payments_total?: number;
+  job_deposit?: JobDeposit | null;
 }
 
 export interface SenderProfile {
@@ -243,11 +247,17 @@ function mapItem(r: any): BillingItem {
 
 // ---------- CRUD ----------
 export async function loadDocuments(kind?: DocKind): Promise<BillingDoc[]> {
-  let q = (supabase as any).from("billing_documents").select("*").order("created_at", { ascending: false });
+  let q = (supabase as any).from("billing_documents")
+    .select("*, invoice_payments(amount), jobs(deposit_received, deposit_amount, deposit_date, deposit_payment_method)")
+    .order("created_at", { ascending: false });
   if (kind) q = q.eq("kind", kind);
   const { data, error } = await q;
   if (error) throw error;
-  return ((data as any[]) || []).map(mapDoc);
+  return ((data as any[]) || []).map((r) => ({
+    ...mapDoc(r),
+    payments_total: paymentsTotal(Array.isArray(r.invoice_payments) ? r.invoice_payments : []),
+    job_deposit: (r.jobs as JobDeposit) || null,
+  }));
 }
 
 export async function loadDocumentsForJob(jobId: string): Promise<BillingDoc[]> {
@@ -535,4 +545,63 @@ export async function convertToInvoice(estimate: BillingDoc): Promise<string> {
   const newId = await saveDocument(invoice, items.map((i) => ({ ...i, id: undefined })));
   await updateDocument(estimate.id!, { status: "invoiced", converted_to: newId });
   return newId;
+}
+
+// ---------- invoice payments ----------
+export async function loadInvoicePayments(docId: string): Promise<InvoicePayment[]> {
+  const { data, error } = await (supabase as any)
+    .from("invoice_payments").select("id, amount, method, paid_at, check_no, note, created_at")
+    .eq("document_id", docId).order("paid_at").order("created_at");
+  if (error) throw error;
+  return ((data as any[]) || []).map((r) => ({ ...r, amount: num(r.amount) })) as InvoicePayment[];
+}
+
+/**
+ * After a payment is added or deleted: set the invoice's paid state and payment method, and mirror them on
+ * the linked job. The amount paid itself is kept by the database together with the payment.
+ */
+async function syncInvoicePaid(docId: string) {
+  const doc = await loadDocumentById(docId);
+  if (!doc) return;
+  const [payments, job] = await Promise.all([loadInvoicePayments(docId), doc.job_id ? loadJobDeposit(doc.job_id) : null]);
+  const settled = invoiceBalance(doc, doc.total, paymentsTotal(payments), job).balance <= 0;
+  const last = latestPayment(payments);
+  const keepsStatus = ["draft", "void"].includes(doc.status);
+  await updateDocument(docId, {
+    paid: settled,
+    ...(keepsStatus ? {} : settled ? { status: "paid" } : doc.status === "paid" ? { status: "unpaid" } : {}),
+    ...(last ? { payment_method: last.method || null } : {}),
+  });
+  if (doc.job_id) {
+    const { error } = await (supabase as any).from("jobs").update({
+      paid: settled,
+      ...(last?.method ? { payment: last.method } : {}),
+      ...(last?.check_no ? { check_no: last.check_no } : {}),
+    }).eq("id", doc.job_id);
+    if (error) throw new Error("The payment was saved, but the linked job could not be updated.");
+  }
+}
+
+export async function recordInvoicePayment(
+  docId: string,
+  input: { amount: number; date: string; method: string; checkNo?: string; note?: string },
+) {
+  const { data: user } = await supabase.auth.getUser();
+  const { error } = await (supabase as any).from("invoice_payments").insert({
+    document_id: docId,
+    amount: round(num(input.amount)),
+    method: input.method || null,
+    paid_at: input.date || new Date().toLocaleDateString("en-CA"),
+    check_no: input.checkNo?.trim() || null,
+    note: input.note?.trim() || null,
+    created_by: user?.user?.id ?? null,
+  });
+  if (error) throw error;
+  await syncInvoicePaid(docId);
+}
+
+export async function deleteInvoicePayment(docId: string, paymentId: string) {
+  const { error } = await (supabase as any).from("invoice_payments").delete().eq("id", paymentId);
+  if (error) throw error;
+  await syncInvoicePaid(docId);
 }

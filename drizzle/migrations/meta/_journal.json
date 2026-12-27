@@ -127,6 +127,13 @@
       "when": 1798348991792,
       "tag": "0017_push_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798351728603,
+      "tag": "0018_invoice_payments",
+      "breakpoints": true
     }
   ]
 }

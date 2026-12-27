@@ -9,6 +9,9 @@ import { SignaturePad } from "@/components/billing/SignaturePad";
 import { getPublicDocument, signDocument } from "@/lib/billing.functions";
 import { AddressMap } from "@/components/billing/AddressMap";
 import { DepositLines, SenderHeader } from "@/components/billing/DepositLines";
+import { InvoicePaymentLines } from "@/components/billing/InvoicePayments";
+import { StatusPill } from "@/components/StatusBadge";
+import { invoiceBalance, paymentStatus, paymentsTotal, type InvoicePayment } from "@/lib/invoicePayments";
 import { depositSummary, type DepositType, type JobDeposit } from "@/lib/deposit";
 import { computeTotals, docDiscountAmounts, itemDiscount, itemGross, money, type BillingItem, type DiscountRule } from "@/lib/billing";
 
@@ -30,6 +33,7 @@ type PublicDoc = {
   id: string;
   kind: string;
   doc_number: string;
+  status: string;
   client_name: string | null;
   client_address: string | null;
   issue_date: string | null;
@@ -67,6 +71,7 @@ function SignPage() {
   const [itemPhotos, setItemPhotos] = useState<Record<string, string>>({});
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [jobDeposit, setJobDeposit] = useState<JobDeposit | null>(null);
+  const [payments, setPayments] = useState<InvoicePayment[]>([]);
   const [fullName, setFullName] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -78,6 +83,7 @@ function SignPage() {
       setDoc(res.doc as PublicDoc);
       setPhotoUrls(res.photo_urls);
       setJobDeposit(res.job_deposit);
+      setPayments(res.payments);
       setItems((res.items as any[]).map((i) => ({
         id: i.id, name: i.item_name || "", description: i.description, qty: Number(i.qty), unit_price: Number(i.unit_price),
         discount_type: i.discount_type, discount_value: Number(i.discount_value), sort_order: Number(i.sort_order),
@@ -139,6 +145,17 @@ function SignPage() {
     jobDeposit,
   );
   const titleLabel = isEstimate ? "Estimate" : "Invoice";
+  const depositFields = {
+    deposit_enabled: !!doc.deposit_enabled,
+    deposit_type: doc.deposit_type === "amount" ? ("amount" as const) : ("percent" as const),
+    deposit_value: Number(doc.deposit_value) || 0,
+    deposit_paid: !!doc.deposit_paid,
+    deposit_paid_at: doc.deposit_paid_at,
+    deposit_payment_method: doc.deposit_payment_method,
+    amount_paid: Number(doc.amount_paid) || 0,
+  };
+  const pay = invoiceBalance(depositFields, totals.total, paymentsTotal(payments), jobDeposit);
+  const payStatus = paymentStatus(doc, pay, new Date().toLocaleDateString("en-CA"));
 
   return (
     <div className="min-h-screen bg-muted/30 py-8 px-4">
@@ -147,7 +164,10 @@ function SignPage() {
           {doc.sender_name && <div className="px-6 pt-6 text-sm"><SenderHeader d={doc} /></div>}
           <CardHeader className="flex flex-row items-start justify-between gap-2">
             <div>
-              <CardTitle className="text-lg">{titleLabel} {doc.doc_number}</CardTitle>
+              <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
+                {titleLabel} {doc.doc_number}
+                {payStatus && <StatusPill status={payStatus} />}
+              </CardTitle>
               <p className="text-sm text-muted-foreground">
                 For {doc.client_name || "you"} · Issued {doc.issue_date || "—"}
                 {doc.due_date ? ` · ${isEstimate ? "Valid until" : "Due"} ${doc.due_date}` : ""}
@@ -213,7 +233,9 @@ function SignPage() {
               ))}
               <div className="flex justify-between"><span className="text-muted-foreground">Tax ({doc.tax_rate}%)</span><span>{money(totals.tax_total)}</span></div>
               <div className="flex justify-between font-semibold border-t pt-1"><span>Total</span><span>{money(totals.total)}</span></div>
-              <DepositLines s={deposit} />
+              {isEstimate
+                ? <DepositLines s={deposit} />
+                : <InvoicePaymentLines deposit={deposit} balance={pay} payments={payments} />}
             </div>
 
             {doc.notes && <div><div className="text-xs text-muted-foreground">Notes</div><p>{doc.notes}</p></div>}

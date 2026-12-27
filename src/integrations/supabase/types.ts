@@ -1179,6 +1179,51 @@ export type Database = {
         }
         Relationships: []
       }
+      invoice_payments: {
+        Row: {
+          amount: number
+          check_no: string | null
+          created_at: string
+          created_by: string | null
+          document_id: string
+          id: string
+          method: string | null
+          note: string | null
+          paid_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          check_no?: string | null
+          created_at?: string
+          created_by?: string | null
+          document_id: string
+          id?: string
+          method?: string | null
+          note?: string | null
+          paid_at?: string
+        }
+        Update: {
+          amount?: number
+          check_no?: string | null
+          created_at?: string
+          created_by?: string | null
+          document_id?: string
+          id?: string
+          method?: string | null
+          note?: string | null
+          paid_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_payments_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "billing_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       job_installations: {
         Row: {
           color: string | null

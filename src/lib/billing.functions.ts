@@ -47,6 +47,16 @@ export const getPublicDocument = createServerFn({ method: "POST" })
           return signed?.signedUrl || "";
         }),
     )).filter(Boolean);
+    // Payments the client made: date, type and amount only (no internal notes).
+    let payments: { id: string; amount: number; method: string | null; paid_at: string; check_no: string | null }[] = [];
+    if (doc.kind === "invoice") {
+      const { data: paid } = await (supabaseAdmin as any)
+        .from("invoice_payments").select("id, amount, method, paid_at, check_no")
+        .eq("document_id", doc.id).order("paid_at").order("created_at");
+      payments = ((paid as any[]) || []).map((p) => ({
+        id: p.id, amount: Number(p.amount) || 0, method: p.method ?? null, paid_at: p.paid_at, check_no: p.check_no ?? null,
+      }));
+    }
     const { data: items } = await (supabaseAdmin as any)
       .from("billing_items")
       .select("id, item_name, description, qty, unit_price, discount_type, discount_value, sort_order, photo_path")
@@ -63,7 +73,7 @@ export const getPublicDocument = createServerFn({ method: "POST" })
         return { ...rest, photo_url };
       }),
     );
-    return { ok: true as const, doc, items: rows, job_deposit, photo_urls };
+    return { ok: true as const, doc, items: rows, job_deposit, photo_urls, payments };
   });
 
 /** Client-side approval: records name, drawn signature, IP, time and device. */

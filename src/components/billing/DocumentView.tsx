@@ -5,15 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Printer, HandCoins } from "lucide-react";
+import { Printer, HandCoins, Banknote } from "lucide-react";
 import { toast } from "sonner";
 import { AddressMap } from "./AddressMap";
 import { DepositLines, SenderHeader } from "./DepositLines";
 import { depositSummary, type JobDeposit } from "@/lib/deposit";
 import { loadPaymentMethods, type PaymentMethod } from "@/lib/settings";
 import { ProductPhotoThumb } from "./ProductPhotoThumb";
+import { InvoicePaymentLines, RecordPaymentDialog } from "./InvoicePayments";
+import { StatusPill } from "@/components/StatusBadge";
+import { invoiceBalance, paymentStatus, paymentsTotal, type InvoicePayment } from "@/lib/invoicePayments";
 import {
-  computeTotals, docDiscountAmounts, itemGross, itemDiscount, loadDocumentById, loadItems, loadJobDeposit, money, recordDeposit,
+  computeTotals, deleteInvoicePayment, docDiscountAmounts, itemGross, itemDiscount, loadDocumentById, loadInvoicePayments, loadItems, loadJobDeposit, money, recordDeposit,
   type BillingDoc, type BillingItem,
 } from "@/lib/billing";
 
@@ -35,6 +38,13 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [dep, setDep] = useState({ amount: "", date: "", method: "", checkNo: "" });
   const [savingDep, setSavingDep] = useState(false);
+  const [payments, setPayments] = useState<InvoicePayment[]>([]);
+  const [payOpen, setPayOpen] = useState(false);
+
+  useEffect(() => {
+    setPayments([]);
+    if (open && doc?.id && doc.kind === "invoice") loadInvoicePayments(doc.id).then(setPayments).catch(() => setPayments([]));
+  }, [open, doc?.id, doc?.kind]);
 
   useEffect(() => {
     setJobDeposit(null);
@@ -61,6 +71,32 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
   const totals = computeTotals(items, doc.discounts, doc.tax_rate);
   const docAmounts = docDiscountAmounts(items, doc.discounts);
   const deposit = depositSummary(doc, totals.total, jobDeposit);
+
+  const isInvoice = doc.kind === "invoice";
+  const pay = invoiceBalance(doc, totals.total, paymentsTotal(payments), jobDeposit);
+  const payStatus = paymentStatus(doc, pay, new Date().toLocaleDateString("en-CA"));
+
+  async function reloadPayments() {
+    if (!doc?.id) return;
+    const [updated, list, job] = await Promise.all([
+      loadDocumentById(doc.id), loadInvoicePayments(doc.id), doc.job_id ? loadJobDeposit(doc.job_id) : null,
+    ]);
+    setFresh(updated);
+    setPayments(list);
+    setJobDeposit(job);
+    onUpdated?.();
+  }
+
+  async function removePayment(p: InvoicePayment) {
+    if (!doc?.id || !confirm(`Delete the ${money(p.amount)} payment from ${p.paid_at}?`)) return;
+    try {
+      await deleteInvoicePayment(doc.id, p.id);
+      toast.success("Payment deleted");
+    } catch (e: any) {
+      toast.error(e?.message || "Could not delete the payment");
+    }
+    await reloadPayments().catch(() => undefined);
+  }
 
   function startRecording() {
     setDep({ amount: String(deposit.due), date: new Date().toLocaleDateString("en-CA"), method: "", checkNo: "" });
@@ -97,6 +133,11 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
               {deposit.show && !deposit.paid && (
                 <Button variant="outline" size="sm" onClick={startRecording}>
                   <HandCoins className="h-3.5 w-3.5 mr-1" /> Record deposit
+                </Button>
+              )}
+              {isInvoice && pay.balance > 0 && (
+                <Button variant="outline" size="sm" onClick={() => setPayOpen(true)}>
+                  <Banknote className="h-3.5 w-3.5 mr-1" /> Record payment
                 </Button>
               )}
               <Button variant="outline" size="sm" onClick={() => window.print()}>
@@ -154,7 +195,9 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
             <div className="text-right">
               <div>Issued: {doc.issue_date || "—"}</div>
               <div>{doc.kind === "invoice" ? "Due" : "Valid until"}: {doc.due_date || "—"}</div>
-              <div className="capitalize">Status: {doc.status}</div>
+              {payStatus
+                ? <div className="mt-1"><StatusPill status={payStatus} /></div>
+                : <div className="capitalize">Status: {doc.status}</div>}
             </div>
           </div>
 
@@ -204,10 +247,9 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
             ))}
             <div className="flex justify-between"><span className="text-muted-foreground">Tax ({doc.tax_rate}%)</span><span>{money(totals.tax_total)}</span></div>
             <div className="flex justify-between font-semibold border-t pt-1"><span>Total</span><span>{money(totals.total)}</span></div>
-            {doc.kind === "invoice" && (
-              <div className="flex justify-between"><span className="text-muted-foreground">Paid</span><span>{money(doc.amount_paid)}</span></div>
-            )}
-            <DepositLines s={deposit} />
+            {isInvoice
+              ? <InvoicePaymentLines deposit={deposit} balance={pay} payments={payments} onDelete={removePayment} />
+              : <DepositLines s={deposit} />}
             {deposit.paid && deposit.method && (
               <div className="text-right text-xs text-muted-foreground">Deposit paid by {deposit.method}</div>
             )}
@@ -249,6 +291,9 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
           ) : null}
         </div>
       </DialogContent>
+      {isInvoice && (
+        <RecordPaymentDialog doc={payOpen ? doc : null} onOpenChange={(v) => !v && setPayOpen(false)} onSaved={() => { reloadPayments().catch(() => undefined); }} />
+      )}
     </Dialog>
   );
 }

@@ -52,3 +52,8 @@
 - [x] Reminders: in-app channel writes an alert; job times read as New York time.
 - [ ] Waiting on user: publish, then turn push on in the published app and send a test (push cannot run in the preview).
 
+
+# Invoice payments
+- [x] Record payment form (view + row), payment list per invoice with delete, amount paid kept by the database.
+- [x] Payment status pill, Balance column and status filter; payments and balance on the staff view, client link and print.
+- [x] Linked job gets the paid flag and latest payment method. Not done: an amount on the job (jobs have no single "amount paid" field; the job's own payment list drives marketer balances and was left alone).

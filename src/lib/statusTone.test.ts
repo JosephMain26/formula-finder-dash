@@ -10,6 +10,9 @@ describe("statusTone", () => {
     assert.equal(statusTone("in-progress"), "progress");
     assert.equal(statusTone("Completed"), "done");
     assert.equal(statusTone("paid"), "done");
+    assert.equal(statusTone("Payment Due"), "new");
+    assert.equal(statusTone("Partially paid"), "pending");
+    assert.equal(statusTone("Payment Overdue"), "danger");
     assert.equal(statusTone("Pending"), "pending");
     assert.equal(statusTone("Overdue"), "danger");
     assert.equal(statusTone("Cancelled"), "danger");

@@ -9,7 +9,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ArrowLeft, Plus, Pencil, Trash2, Eye, CheckCircle2, FileUp, Share2, Package, FileText, Receipt, FolderTree } from "lucide-react";
+import { ArrowLeft, Plus, Pencil, Trash2, Eye, CheckCircle2, FileUp, Share2, Package, FileText, Receipt, FolderTree, Banknote } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/integrations/supabase/client";
@@ -49,6 +49,14 @@ function dismissJobPrompt(id: string) {
 import { StatusPill } from "@/components/StatusBadge";
 import { ATTENTION_LABELS, attentionKind, needsAttention, type AttentionKey } from "@/lib/homeAttention";
 import { todayStr } from "@/lib/quotes";
+import { RecordPaymentDialog } from "@/components/billing/InvoicePayments";
+import { invoiceBalance, paymentStatus, PAYMENT_STATUSES } from "@/lib/invoicePayments";
+
+/** Balance and the status shown for a document: the payment status for invoices, the stored one otherwise. */
+function payInfo(d: BillingDoc) {
+  const balance = invoiceBalance(d, d.total, d.payments_total ?? 0, d.job_deposit);
+  return { balance: balance.balance, status: paymentStatus(d, balance, todayStr()) ?? d.status };
+}
 
 export const Route = createFileRoute("/billing")({
   // ?new=invoice|estimate opens the editor straight away (used by the phone + button).
@@ -94,6 +102,7 @@ function BillingPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [viewDoc, setViewDoc] = useState<BillingDoc | null>(null);
   const [shareDoc, setShareDoc] = useState<BillingDoc | null>(null);
+  const [payDoc, setPayDoc] = useState<BillingDoc | null>(null);
 
   // AI-generated draft editor state
   const [smartDraft, setSmartDraft] = useState<SmartDraftResult | null>(null);
@@ -245,7 +254,7 @@ function BillingPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (attention ? attentionDocs : docs).filter((d) => {
-      if (statusFilter !== "all" && d.status !== statusFilter) return false;
+      if (statusFilter !== "all" && payInfo(d).status !== statusFilter) return false;
       if (!q) return true;
       return [d.doc_number, d.client_name, d.client_email].some((v) => (v || "").toLowerCase().includes(q));
     });
@@ -265,11 +274,6 @@ function BillingPage() {
     } catch (e: any) {
       toast.error(e?.message || "Conversion failed");
     }
-  }
-
-  async function togglePaid(d: BillingDoc) {
-    await updateDocument(d.id!, { paid: !d.paid, status: !d.paid ? "paid" : "unpaid", amount_paid: !d.paid ? d.total : 0 });
-    refresh();
   }
 
   async function remove(d: BillingDoc) {
@@ -303,9 +307,9 @@ function BillingPage() {
             <FileUp className="h-3.5 w-3.5 mr-1" /> To invoice
           </Button>
         )}
-        {kind === "invoice" && (
-          <Button variant="outline" size="sm" className="h-7" onClick={() => togglePaid(d)}>
-            {d.paid ? "Mark unpaid" : "Mark paid"}
+        {kind === "invoice" && payInfo(d).balance > 0 && (
+          <Button variant="outline" size="sm" className="h-7" onClick={() => setPayDoc(d)}>
+            <Banknote className="h-3.5 w-3.5 mr-1" /> Record payment
           </Button>
         )}
         <Button variant="ghost" size="icon" className="h-7 w-7" title="Delete" onClick={() => remove(d)}>
@@ -334,7 +338,7 @@ function BillingPage() {
               <SelectTrigger className="sm:w-44"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All statuses</SelectItem>
-                {(kind === "estimate" ? ["draft", "sent", "approved", "declined", "invoiced"] : ["unpaid", "paid"]).map((s) => (
+                {(kind === "estimate" ? ["draft", "sent", "approved", "declined", "invoiced"] : PAYMENT_STATUSES).map((s) => (
                   <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
                 ))}
               </SelectContent>
@@ -368,7 +372,8 @@ function BillingPage() {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <div className="font-semibold">{money(d.total)}</div>
-                      <StatusPill status={d.status} fallbackClass={STATUS_TONE[d.status] || STATUS_TONE.draft} className="capitalize" />
+                      {kind === "invoice" && <div className="text-xs text-muted-foreground">Balance {money(payInfo(d).balance)}</div>}
+                      <StatusPill status={payInfo(d).status} fallbackClass={STATUS_TONE[d.status] || STATUS_TONE.draft} className={payInfo(d).status === d.status ? "capitalize" : ""} />
                     </div>
                   </button>
                   <div className="border-t px-2 py-1 [&_button]:h-10 [&_button]:min-w-10">
@@ -386,6 +391,7 @@ function BillingPage() {
                     <TableHead>Date</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Total</TableHead>
+                    {kind === "invoice" && <TableHead className="text-right">Balance</TableHead>}
                     <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -401,10 +407,11 @@ function BillingPage() {
                       </TableCell>
                       <TableCell className="text-sm">{d.issue_date || "—"}</TableCell>
                       <TableCell>
-                        <StatusPill status={d.status} fallbackClass={STATUS_TONE[d.status] || STATUS_TONE.draft} className="capitalize" />
+                        <StatusPill status={payInfo(d).status} fallbackClass={STATUS_TONE[d.status] || STATUS_TONE.draft} className={payInfo(d).status === d.status ? "capitalize" : ""} />
                         {d.signed_at && <span className="ml-1 text-[10px] text-muted-foreground">signed</span>}
                       </TableCell>
                       <TableCell className="text-right">{money(d.total)}</TableCell>
+                      {kind === "invoice" && <TableCell className="text-right tabular-nums">{money(payInfo(d).balance)}</TableCell>}
                       <TableCell>
                         {renderActions(d, kind)}
                       </TableCell>
@@ -597,6 +604,7 @@ function BillingPage() {
       )}
 
       <DocumentView doc={viewDoc} open={!!viewDoc} onOpenChange={(v) => !v && setViewDoc(null)} onUpdated={refresh} />
+      <RecordPaymentDialog doc={payDoc} onOpenChange={(v) => !v && setPayDoc(null)} onSaved={refresh} />
     </div>
   );
 }

@@ -10,6 +10,7 @@ const UNLINK: [table: string, column: string][] = [
   ["dispatch_messages", "created_by"],
   ["expense_accounts", "created_by"],
   ["expenses", "created_by"],
+  ["invoice_payments", "created_by"],
   ["report_automations", "created_by"],
   ["sender_profiles", "created_by"],
   ["vendors", "created_by"],
