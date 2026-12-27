@@ -257,7 +257,7 @@ export function SmartCreateBox({ products, clients, onDraftReady }: Props) {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); handleGenerate(); }
               }}
               placeholder='Tell me what to create — e.g. "Estimate for John Smith, 2 torsion springs and 1 hour labor $120, 10% off"'
-              className="h-[200px] min-h-[200px] shrink-0 resize-none overflow-y-auto"
+              className="h-[200px] min-h-[200px] min-w-0 flex-1 resize-none overflow-y-auto"
             />
             <Button onClick={handleGenerate} disabled={busy} className="self-end shrink-0">
               <Sparkles className="h-4 w-4 mr-1.5" />
