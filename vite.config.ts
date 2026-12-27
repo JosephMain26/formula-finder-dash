@@ -24,6 +24,8 @@ export default defineConfig({
           globPatterns: ["offline.html"],
           navigateFallback: null,
           cleanupOutdatedCaches: true,
+          // Push and notification-tap handlers (public/push-sw.js) run inside the generated worker.
+          importScripts: ["/push-sw.js"],
           runtimeCaching: [
             {
               urlPattern: ({ request, url, sameOrigin }) =>

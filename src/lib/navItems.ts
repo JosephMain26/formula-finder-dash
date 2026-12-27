@@ -18,7 +18,8 @@ const everyone = () => true;
 const adminOnly = (a: NavAccess) => a.isAdmin;
 
 // Same visibility rules as the desktop header: Jobs and Schedule for everyone,
-// DataBoard by permission, everything else for admins.
+// DataBoard by permission, Settings for everyone (non-admins only get their Notifications there),
+// everything else for admins.
 const RULES: Rule[] = [
   { to: "/", label: "Jobs", icon: Home, tab: true, show: everyone },
   { to: "/schedule", label: "Schedule", icon: CalendarClock, tab: true, show: everyone },
@@ -32,7 +33,7 @@ const RULES: Rule[] = [
   { to: "/technicians", label: "Technicians", icon: Wrench, tab: false, show: adminOnly },
   { to: "/installers", label: "Installers", icon: HardHat, tab: false, show: adminOnly },
   { to: "/upload", label: "Upload", icon: Upload, tab: false, show: adminOnly },
-  { to: "/settings", label: "Settings", icon: Settings, tab: false, show: adminOnly },
+  { to: "/settings", label: "Settings", icon: Settings, tab: false, show: everyone },
 ];
 
 // The desktop sidebar, top to bottom. Same pages and the same rules as the header buttons it replaced.
@@ -45,7 +46,7 @@ const SIDEBAR: (NavItem & { show: (a: NavAccess) => boolean })[] = [
   { to: "/dispatch", label: "Messages", icon: MessageSquare, show: adminOnly },
   { to: "/expenses", label: "Expenses", icon: Wallet, show: adminOnly },
   { to: "/reports", label: "Reports", icon: FileText, show: adminOnly },
-  { to: "/settings", label: "Settings", icon: Settings, show: adminOnly },
+  { to: "/settings", label: "Settings", icon: Settings, show: everyone },
 ];
 
 /** Pages in the desktop sidebar for one user. */

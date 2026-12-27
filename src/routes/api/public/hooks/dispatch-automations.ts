@@ -26,6 +26,12 @@ async function log(admin: any, a: Automation, jobId: string | null, status: stri
   });
 }
 
+/** Adds the alert to the bell and pushes it (the push is best-effort). */
+async function createAlert(admin: any, alert: { title: string; body: string; job_id?: string; automation_id: string }) {
+  const { data } = await admin.from("app_alerts").insert({ ...alert, kind: "automation_alert" }).select("id").maybeSingle();
+  if (data?.id) await (await import("@/lib/push.server")).pushAlert(admin, data.id);
+}
+
 /** Has this automation already fired for this job/marketer key? */
 async function alreadyRan(admin: any, automationId: string, key: string) {
   const { data } = await admin
@@ -94,7 +100,7 @@ export const Route = createFileRoute("/api/public/hooks/dispatch-automations")({
                 if (await alreadyRan(admin, a.id, key)) continue;
                 for (const action of a.actions || []) {
                   if (action.type === "create_alert") {
-                    await admin.from("app_alerts").insert({
+                    await createAlert(admin, {
                       title: action.subject || a.name,
                       body: `${name}: $${total.toFixed(2)}`,
                       automation_id: a.id,
@@ -143,7 +149,7 @@ export const Route = createFileRoute("/api/public/hooks/dispatch-automations")({
                 if (action.type === "set_field" && action.field) {
                   patch[action.field] = coerceFieldValue(action.field, action.value ?? "");
                 } else if (action.type === "create_alert") {
-                  await admin.from("app_alerts").insert({
+                  await createAlert(admin, {
                     title: renderTemplate(action.subject || a.name, job),
                     body: renderTemplate(action.body || "", job),
                     job_id: job.id,

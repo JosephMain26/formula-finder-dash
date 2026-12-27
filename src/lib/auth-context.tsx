@@ -100,7 +100,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(sess);
       setUser(sess?.user ?? null);
       if (sess?.user) loadRoleAndPerms(sess.user.id).finally(() => setLoading(false));
-      else setLoading(false);
+      else {
+        setLoading(false);
+        // Nobody is signed in on this browser (expired or closed session): it must not keep receiving pushes.
+        void import("@/lib/pushClient").then((m) => m.disablePush(false)).catch(() => undefined);
+      }
     });
 
     // "Remember me" off → sign out when tab closes
@@ -126,6 +130,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function signOut() {
+    // Stop push on this device while the session can still remove it from the account.
+    try {
+      await (await import("@/lib/pushClient")).disablePushBeforeSignOut();
+    } catch {
+      // Push is optional.
+    }
     await supabase.auth.signOut();
     setRole(null);
     setRoles([]);

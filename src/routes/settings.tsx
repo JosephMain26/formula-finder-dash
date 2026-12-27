@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Plus, Trash2, Building2, Wrench, Brain, Users, User, FormInput, MessageSquare, HelpCircle, Download, FileText, Zap, CreditCard, LayoutTemplate, Package, Store, Shapes, Receipt, Wallet, Phone } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Building2, Wrench, Brain, Users, User, FormInput, MessageSquare, HelpCircle, Download, FileText, Zap, CreditCard, LayoutTemplate, Package, Store, Shapes, Receipt, Wallet, Phone, Bell } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { JobFormBuilder } from "@/components/settings/JobFormBuilder";
 import { MessageTemplatesManager } from "@/components/settings/MessageTemplatesManager";
@@ -25,9 +25,9 @@ import { AutomationCenter } from "@/components/settings/AutomationCenter";
 import { MyProfileCard } from "@/components/MyProfileCard";
 import { AppearanceCard } from "@/components/theme/ThemeControls";
 import { DeleteAccountCard } from "@/components/DeleteAccountCard";
+import { NotificationsSettings } from "@/components/settings/NotificationsSettings";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
-import { useNavigate } from "@tanstack/react-router";
 import {
   loadPaymentMethods,
   savePaymentMethods,
@@ -68,6 +68,7 @@ const SETTINGS_NAV = [
     label: "Account",
     items: [
       { value: "profile", label: "My Profile", icon: User },
+      { value: "notifications", label: "Notifications", icon: Bell },
       { value: "users", label: "Users", icon: Users },
     ],
   },
@@ -110,6 +111,30 @@ const SETTINGS_NAV = [
 ] as const;
 
 function SettingsPage() {
+  const { isAdmin, loading } = useAuth();
+  if (loading) return <div className="min-h-screen bg-background" />;
+  // Everyone may open Settings, but only admins get the full page. For everyone else nothing but
+  // Notifications is rendered, so no other section mounts or loads its data.
+  return isAdmin ? <AdminSettings /> : <NotificationsOnlySettings />;
+}
+
+function NotificationsOnlySettings() {
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b bg-card">
+        <div className="max-w-3xl mx-auto px-3 sm:px-6 py-3 sm:py-5">
+          <h1 className="text-lg sm:text-2xl font-bold tracking-tight truncate">Settings</h1>
+          <p className="hidden sm:block text-sm text-muted-foreground mt-0.5">Notifications</p>
+        </div>
+      </header>
+      <main className="max-w-3xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+        <NotificationsSettings />
+      </main>
+    </div>
+  );
+}
+
+function AdminSettings() {
   const { tab: queryTab } = Route.useSearch();
   const [tab, setTab] = useState<string>(queryTab ?? "profile");
   useEffect(() => { if (queryTab) setTab(queryTab); }, [queryTab]);
@@ -120,12 +145,6 @@ function SettingsPage() {
   const [companyNames, setCompanyNames] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const { isAdmin, loading: authLoading } = useAuth();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!authLoading && !isAdmin) navigate({ to: "/" });
-  }, [authLoading, isAdmin, navigate]);
 
   useEffect(() => {
     (async () => {
@@ -306,6 +325,10 @@ function SettingsPage() {
                 <Link to="/support" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">Support</Link>
               </p>
             </div>
+          </TabsContent>
+
+          <TabsContent value="notifications" className="mt-4">
+            <NotificationsSettings />
           </TabsContent>
 
           {/* JOB FORM & STATUSES */}

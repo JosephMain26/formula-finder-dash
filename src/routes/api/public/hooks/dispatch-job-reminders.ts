@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
+import { dateInZone, zonedDateTimeToUtcMs } from "@/lib/jobTime";
 
 // Dispatcher route called by pg_cron every few minutes. Finds jobs whose
 // scheduled time is within their lead window, sends configured reminders,
@@ -20,8 +21,9 @@ export const Route = createFileRoute("/api/public/hooks/dispatch-job-reminders")
 
         const nowMs = Date.now();
         const horizonMs = nowMs + 24 * 60 * 60 * 1000; // look ahead 24h max
-        const todayIso = new Date(nowMs).toISOString().slice(0, 10);
-        const horizonIso = new Date(horizonMs).toISOString().slice(0, 10);
+        // Job dates and times are New York wall-clock time, so the date range is the New York calendar too.
+        const todayIso = dateInZone(nowMs);
+        const horizonIso = dateInZone(horizonMs);
 
         const { data: jobs, error } = await admin
           .from("jobs")
@@ -36,9 +38,9 @@ export const Route = createFileRoute("/api/public/hooks/dispatch-job-reminders")
         let sent = 0;
         for (const job of jobs || []) {
           const time = (job as any).job_time || "09:00:00";
-          const dt = new Date(`${(job as any).job_date}T${time}`);
-          if (Number.isNaN(dt.getTime())) continue;
-          const diff = dt.getTime() - nowMs;
+          const dueMs = zonedDateTimeToUtcMs(String((job as any).job_date), time);
+          if (dueMs == null) continue;
+          const diff = dueMs - nowMs;
           if (diff <= 0) continue;
 
           const leadsRaw = (job as any).notify_lead_minutes_list as number[] | null;
@@ -73,6 +75,9 @@ export const Route = createFileRoute("/api/public/hooks/dispatch-job-reminders")
                   await admin.from("notification_log").insert({ job_id: (job as any).id, channel: ch, status: "queued" });
                   sent++;
                 } else if (ch === "in_app") {
+                  // Shows in the bell; the sweep at the end of this run pushes it.
+                  const { error: alertErr } = await admin.from("app_alerts").insert({ title: subject, body: summary, job_id: (job as any).id, kind: "job_reminder" });
+                  if (alertErr) throw new Error(alertErr.message);
                   await admin.from("notification_log").insert({ job_id: (job as any).id, channel: ch, status: "logged" });
                   sent++;
                 }
@@ -106,12 +111,15 @@ export const Route = createFileRoute("/api/public/hooks/dispatch-job-reminders")
             let next = ef.followup_next;
             if (!next && base) { const d = new Date(base + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + delay); next = d.toISOString().slice(0, 10); }
             if (!next || next > today || ef.followup_alerted === today) continue;
-            await admin.from("app_alerts").insert({ title: "Quote follow-up due", body: `${q.company || "Client"} · ${q.address || ""} (due ${next})`, job_id: q.id });
+            await admin.from("app_alerts").insert({ title: "Quote follow-up due", body: `${q.company || "Client"} · ${q.address || ""} (due ${next})`, job_id: q.id, kind: "quote_followup" });
             await admin.from("jobs").update({ extra_fields: { ...ef, followup_alerted: today } }).eq("id", q.id);
           }
         } catch (e) { console.error("quote followups", e); }
 
-        return Response.json({ processed: (jobs || []).length, sent });
+        // Push every alert from the last hour that has not been pushed yet (this run's and any that were missed).
+        const pushed = await (await import("@/lib/push.server")).pushPendingAlerts(admin);
+
+        return Response.json({ processed: (jobs || []).length, sent, pushed });
       },
     },
   },

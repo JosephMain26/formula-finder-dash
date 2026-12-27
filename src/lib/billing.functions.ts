@@ -118,11 +118,13 @@ export const signDocument = createServerFn({ method: "POST" })
     try {
       const totalStr = `$${Number(doc.total || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       const label = `${doc.doc_number || "Estimate"}`;
-      await (supabaseAdmin as any).from("app_alerts").insert({
+      const { data: alertRow } = await (supabaseAdmin as any).from("app_alerts").insert({
         title: `Estimate ${label} approved`,
         body: `${data.fullName} signed and approved ${label} (${totalStr})${doc.client_name ? ` for ${doc.client_name}` : ""}.`,
         job_id: doc.job_id || null,
-      });
+        kind: "estimate_approved",
+      }).select("id").maybeSingle();
+      if (alertRow?.id) await (await import("@/lib/push.server")).pushAlert(supabaseAdmin, alertRow.id);
 
       const { data: adminRoles } = await (supabaseAdmin as any)
         .from("user_roles")

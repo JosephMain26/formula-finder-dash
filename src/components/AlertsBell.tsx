@@ -1,22 +1,16 @@
 import { useEffect, useState } from "react";
 import { Bell, ChevronRight } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { loadAlerts, markAllAlertsRead, markAlertRead, type AppAlert } from "@/lib/automations";
-import { supabase } from "@/integrations/supabase/client";
-import type { Tables } from "@/integrations/supabase/types";
-import { JobDialog } from "@/components/AddJobDialog";
-import { JOBS_CHANGED_EVENT } from "@/lib/appEvents";
-
-type Job = Tables<"jobs">;
+import { useJobOpener } from "@/components/JobOpener";
 
 /** `sidebar` renders the trigger as a labelled row for the desktop sidebar; the alerts list is the same. */
 export function AlertsBell({ variant = "icon" }: { variant?: "icon" | "sidebar" }) {
   const [alerts, setAlerts] = useState<AppAlert[]>([]);
   const [open, setOpen] = useState(false);
-  const [editJob, setEditJob] = useState<Job | null>(null);
+  const { openJob, dialog } = useJobOpener();
 
   async function refresh() {
     try {
@@ -53,16 +47,7 @@ export function AlertsBell({ variant = "icon" }: { variant?: "icon" | "sidebar" 
       refresh();
     }
 
-    try {
-      const { data, error } = await supabase.from("jobs").select("*").eq("id", a.job_id).maybeSingle();
-      if (error || !data) {
-        toast.error("This job is no longer available");
-        return;
-      }
-      setEditJob(data as Job);
-    } catch {
-      toast.error("This job is no longer available");
-    }
+    await openJob(a.job_id);
   }
 
   return (
@@ -132,18 +117,7 @@ export function AlertsBell({ variant = "icon" }: { variant?: "icon" | "sidebar" 
         </div>
       </PopoverContent>
       </Popover>
-      {editJob && (
-        <JobDialog
-          job={editJob}
-          open
-          onOpenChange={(o) => !o && setEditJob(null)}
-          onJobSaved={() => {
-            setEditJob(null);
-            window.dispatchEvent(new Event(JOBS_CHANGED_EVENT));
-          }}
-          trigger={<span />}
-        />
-      )}
+      {dialog}
     </>
   );
 }

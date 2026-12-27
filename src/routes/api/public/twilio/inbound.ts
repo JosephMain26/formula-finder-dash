@@ -32,7 +32,12 @@ export const Route = createFileRoute("/api/public/twilio/inbound")({
           phone, body, channel, direction: "in", status: "received",
           contact_name: tech?.tech_name ?? null, contact_type: tech ? "technician" : "other",
         });
-        await supabaseAdmin.from("app_alerts").insert({ title: `New ${channel === "whatsapp" ? "WhatsApp" : "text"} from ${tech?.tech_name ?? phone}`, body: body.slice(0, 200) });
+        const { data: alertRow } = await supabaseAdmin
+          .from("app_alerts")
+          .insert({ title: `New ${channel === "whatsapp" ? "WhatsApp" : "text"} from ${tech?.tech_name ?? phone}`, body: body.slice(0, 200), kind: "incoming_message" })
+          .select("id")
+          .maybeSingle();
+        if (alertRow?.id) await (await import("@/lib/push.server")).pushAlert(supabaseAdmin, alertRow.id);
         return new Response("<Response></Response>", { headers: { "Content-Type": "text/xml" } });
       },
     },

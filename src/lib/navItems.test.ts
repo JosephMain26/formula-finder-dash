@@ -16,15 +16,15 @@ describe("mobileNav", () => {
     ]);
   });
 
-  it("shows a technician only Jobs and Schedule", () => {
+  it("shows a technician only Jobs, Schedule and Settings", () => {
     const nav = mobileNav({ isAdmin: false, can: () => false });
-    assert.deepEqual(paths(nav.tabs), ["/", "/schedule"]);
+    assert.deepEqual(paths(nav.tabs), ["/", "/schedule", "/settings"]);
     assert.deepEqual(nav.more, []);
   });
 
   it("adds Databoard only with the databoard.view permission", () => {
     const nav = mobileNav({ isAdmin: false, can: (k) => k === "databoard.view" });
-    assert.deepEqual(paths([...nav.tabs, ...nav.more]), ["/", "/schedule", "/databoard"]);
+    assert.deepEqual(paths([...nav.tabs, ...nav.more]), ["/", "/schedule", "/databoard", "/settings"]);
   });
 
   it("orders the + actions Parse message, New job, New invoice, New estimate for admins", () => {
@@ -51,12 +51,12 @@ describe("sidebarNav", () => {
     ]);
   });
 
-  it("gives a technician only Home, Jobs and Schedule, as the header did", () => {
-    assert.deepEqual(paths(sidebarNav({ isAdmin: false, can: () => false })), ["/", "/jobs", "/schedule"]);
+  it("gives a technician only Home, Jobs, Schedule and Settings", () => {
+    assert.deepEqual(paths(sidebarNav({ isAdmin: false, can: () => false })), ["/", "/jobs", "/schedule", "/settings"]);
   });
 
   it("adds DataBoard only with the databoard.view permission", () => {
     const nav = sidebarNav({ isAdmin: false, can: (k) => k === "databoard.view" });
-    assert.deepEqual(paths(nav), ["/", "/jobs", "/schedule", "/databoard"]);
+    assert.deepEqual(paths(nav), ["/", "/jobs", "/schedule", "/databoard", "/settings"]);
   });
 });

@@ -46,3 +46,9 @@
 - [x] Review step before sending (To, Subject, Message, Purpose) with an AI purpose suggestion that learns from reworded sends.
 - [x] Client thank-you email after an estimate is approved, editable in Settings.
 - [ ] Waiting on user: add {purpose} to the saved custom estimate email in Settings so the purpose appears in it.
+
+# Push notifications
+- [x] Types and receive rule, devices table, server keys, sender, worker handlers, Settings → Notifications, role permissions.
+- [x] Reminders: in-app channel writes an alert; job times read as New York time.
+- [ ] Waiting on user: publish, then turn push on in the published app and send a test (push cannot run in the preview).
+

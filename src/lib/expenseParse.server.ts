@@ -512,7 +512,11 @@ export async function processExpense(
   try {
     const alerts = await checkPriceAlerts(db, alertsFor);
     alertsCount = alerts.length;
-    if (alerts.length) await emailPriceAlerts(alertsFor, alerts, appOrigin);
+    if (alerts.length) {
+      // Push first: it never throws, and says only the supplier and how many products changed.
+      await (await import("./push.server")).pushPriceChange(alertsFor, alerts.length);
+      await emailPriceAlerts(alertsFor, alerts, appOrigin);
+    }
   } catch (e) {
     console.error("Price alert check failed:", e);
   }

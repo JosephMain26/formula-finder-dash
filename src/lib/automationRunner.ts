@@ -9,6 +9,7 @@ import {
 } from "@/lib/automationEngine";
 import { sendAutomationEmail } from "@/lib/automationEmail.functions";
 import { sendSms } from "@/lib/messages.functions";
+import { pushAlertNow } from "@/lib/push.functions";
 
 async function logRun(a: Automation, jobId: string | null, status: string, detail: string) {
   try {
@@ -92,13 +93,18 @@ export async function runJobAutomations(job: Job, prev: Job | null): Promise<voi
           jobPatch[action.field] = coerceFieldValue(action.field, action.value ?? "");
           await logRun(a, job.id, "ok", `Set ${action.field} = ${action.value}`);
         } else if (action.type === "create_alert") {
-          await (supabase as any).from("app_alerts").insert({
+          const alertId = crypto.randomUUID();
+          const { error: alertErr } = await (supabase as any).from("app_alerts").insert({
+            id: alertId,
             title: renderTemplate(action.subject || a.name, job),
             body: renderTemplate(action.body || "", job),
             job_id: job.id,
             automation_id: a.id,
+            kind: "automation_alert",
           });
           await logRun(a, job.id, "ok", "Alert created");
+          // The server reads the alert itself and pushes it once; a failed push never fails the save.
+          if (!alertErr) void pushAlertNow({ data: { alertId } }).catch(() => undefined);
         } else if (action.type === "send_email") {
           const to = await resolveEmail(action.to, job, action.address);
           if (!to) {
