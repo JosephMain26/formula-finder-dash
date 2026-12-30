@@ -169,6 +169,13 @@
       "when": 1798601721742,
       "tag": "0023_temporarily_invite_only_signup",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798603437241,
+      "tag": "0024_fix_security_scan_findings",
+      "breakpoints": true
     }
   ]
 }
