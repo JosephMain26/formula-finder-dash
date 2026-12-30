@@ -8,7 +8,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Trash2, Plus, Send, RotateCw, X, Lock, Pencil, LogOut, KeyRound, Ban } from "lucide-react";
+import { Trash2, Plus, Send, RotateCw, X, Lock, Pencil, LogOut, KeyRound, Ban, MoreHorizontal } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { adminSignOutUser, adminSkipCodeOnce, adminBlockEmail, adminUnblockEmail } from "@/lib/mfa.functions";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -501,9 +508,9 @@ export function UsersManager() {
                         {p.job_title ? ` · ${p.job_title}` : ""}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:flex sm:w-auto">
                       <Select value={roles[p.id] || "user"} onValueChange={(v) => changeRole(p.id, v)}>
-                        <SelectTrigger className="flex-1 sm:w-32 h-9"><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="h-9 w-full min-w-0 sm:w-32"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {BUILT_IN_ROLES.map((r) => (
                             <SelectItem key={r} value={r}>{r}</SelectItem>
@@ -513,34 +520,51 @@ export function UsersManager() {
                       <Button variant="ghost" size="sm" onClick={() => setEditingProfile(p)} className="h-9 shrink-0">
                         <Pencil className="h-4 w-4 mr-1" /> Edit
                       </Button>
-                      {isAdmin && currentUser?.id !== p.id && (
-                        <>
-                          <Button variant="ghost" size="sm" className="h-9 shrink-0" title="Let this user skip the sign-in code once"
-                            onClick={() => securityAction(skipCodeFn, p.id, "They can skip the code on their next sign-in.")}>
-                            <KeyRound className="h-4 w-4 mr-1" /> Skip code once
-                          </Button>
-                          <Button variant="ghost" size="sm" className="h-9 shrink-0" title="Sign this user out of all devices"
-                            onClick={() => securityAction(signOutUserFn, p.id, "User signed out of all devices.")}>
-                            <LogOut className="h-4 w-4 mr-1" /> Sign out
-                          </Button>
-                          {p.email && (
-                            <Button variant="ghost" size="sm" className="h-9 shrink-0 text-destructive hover:text-destructive" title="Block this email from signing in"
-                              onClick={() => setBlockingEmail(String(p.email).trim().toLowerCase())}>
-                              <Ban className="h-4 w-4 mr-1" /> Block email
+                      {(isAdmin || canDeleteUsers) && currentUser?.id !== p.id && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="More actions">
+                              <MoreHorizontal className="h-4 w-4" />
                             </Button>
-                          )}
-                        </>
-                      )}
-                      {canDeleteUsers && currentUser?.id !== p.id && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-9 shrink-0 text-destructive hover:text-destructive"
-                          onClick={() => setDeletingProfile(p)}
-                          title="Delete user"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {isAdmin && (
+                              <>
+                                <DropdownMenuItem
+                                  title="Let this user skip the sign-in code once"
+                                  onClick={() => securityAction(skipCodeFn, p.id, "They can skip the code on their next sign-in.")}
+                                >
+                                  <KeyRound className="mr-2 h-4 w-4" /> Skip code once
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  title="Sign this user out of all devices"
+                                  onClick={() => securityAction(signOutUserFn, p.id, "User signed out of all devices.")}
+                                >
+                                  <LogOut className="mr-2 h-4 w-4" /> Sign out
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                            <DropdownMenuSeparator />
+                            {isAdmin && p.email && (
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                title="Block this email from signing in"
+                                onClick={() => setBlockingEmail(String(p.email).trim().toLowerCase())}
+                              >
+                                <Ban className="mr-2 h-4 w-4" /> Block email
+                              </DropdownMenuItem>
+                            )}
+                            {canDeleteUsers && (
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                title="Delete user"
+                                onClick={() => setDeletingProfile(p)}
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       )}
                     </div>
                   </div>
