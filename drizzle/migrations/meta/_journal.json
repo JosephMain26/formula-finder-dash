@@ -162,6 +162,13 @@
       "when": 1798600826211,
       "tag": "0022_blocked_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798601721742,
+      "tag": "0023_temporarily_invite_only_signup",
+      "breakpoints": true
     }
   ]
 }

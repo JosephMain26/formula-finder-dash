@@ -34,6 +34,12 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [isInvite] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const search = new URLSearchParams(window.location.search);
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    return search.has("invite") || search.get("type") === "invite" || hash.get("type") === "invite";
+  });
   const gate = useServerFn(loginGate);
   const reportFailed = useServerFn(loginFailed);
   const [rememberMe, setRememberMe] = useState(() => {
@@ -102,7 +108,9 @@ function AuthPage() {
     });
     setBusy(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(/database error saving new user|sign-up is closed/i.test(error.message)
+        ? "Sign-up is closed. Ask an admin for an invite."
+        : error.message);
       return;
     }
     toast.success("Account created — signing you in…");
@@ -131,9 +139,9 @@ function AuthPage() {
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="signin">
-            <TabsList className="grid grid-cols-2 w-full">
+            <TabsList className={`grid w-full ${isInvite ? "grid-cols-2" : "grid-cols-1"}`}>
               <TabsTrigger value="signin">Sign In</TabsTrigger>
-              <TabsTrigger value="signup">Sign Up</TabsTrigger>
+              {isInvite && <TabsTrigger value="signup">Sign Up</TabsTrigger>}
             </TabsList>
 
             <TabsContent value="signin" className="mt-4 space-y-4">
@@ -162,7 +170,7 @@ function AuthPage() {
               </form>
             </TabsContent>
 
-            <TabsContent value="signup" className="mt-4 space-y-4">
+            {isInvite && <TabsContent value="signup" className="mt-4 space-y-4">
               <form onSubmit={handleSignUp} className="space-y-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="su-name">Name</Label>
@@ -180,7 +188,7 @@ function AuthPage() {
                   {busy ? "Creating account…" : "Create Account"}
                 </Button>
               </form>
-            </TabsContent>
+            </TabsContent>}
           </Tabs>
 
           <div className="my-4 flex items-center gap-2">
