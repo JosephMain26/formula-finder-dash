@@ -26,7 +26,7 @@ export function JobPhotosField({ value, onChange }: JobPhotosFieldProps) {
     if (!missing.length) return;
     Promise.all(
       missing.map((p) =>
-        supabase.storage.from(BUCKET).createSignedUrl(p, 3600).then(({ data }) => [p, data?.signedUrl ?? ""] as const)
+        supabase.storage.from(BUCKET).createSignedUrl(p, 300).then(({ data }) => [p, data?.signedUrl ?? ""] as const)
       )
     ).then((pairs) => {
       if (!active) return;

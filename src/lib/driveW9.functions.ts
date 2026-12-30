@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireMfa } from "@/lib/mfa.middleware";
 import { z } from "zod";
 import { canManageW9 } from "./w9";
 import {
@@ -16,7 +16,7 @@ async function requireW9Manager(supabase: RoleClient, userId: string) {
     supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     supabase.rpc("has_role", { _user_id: userId, _role: "manager" }),
   ]);
-  if (!canManageW9(admin.data === true, manager.data === true)) throw new Error("Only admins and managers can add W9 forms.");
+  if (!canManageW9(admin.data === true, manager.data === true)) throw new Error("Only admins can add W9 forms.");
 }
 
 function toItem(raw: unknown): DriveItem | null {
@@ -35,7 +35,7 @@ function toItem(raw: unknown): DriveItem | null {
 export type DriveListResult = { available: boolean; error: string | null; files: DriveItem[]; nextPageToken: string | null };
 
 export const listDriveW9Files = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((input: unknown) => z.object({
     search: z.string().max(200).optional(),
     folderId: driveId.optional(),
@@ -67,7 +67,7 @@ export const listDriveW9Files = createServerFn({ method: "POST" })
 export type DriveImportResult = { ok: true; path: string; size: number } | { ok: false; error: string };
 
 export const importW9FromDrive = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((input: unknown) => z.object({
     fileId: driveId,
     entity: z.enum(["company", "installer", "technician"]),
@@ -106,7 +106,7 @@ export const importW9FromDrive = createServerFn({ method: "POST" })
 export type DriveFolderResult = { ok: true; id: string; name: string } | { ok: false; error: string };
 
 export const createDriveFolder = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((input: unknown) => z.object({
     name: z.string().trim().min(1).max(100),
     parentId: driveId.optional(),
@@ -133,7 +133,7 @@ export const createDriveFolder = createServerFn({ method: "POST" })
 export type DriveCopyResult = { ok: true; name: string } | { ok: false; error: string };
 
 export const saveW9CopyToDrive = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((input: unknown) => z.object({
     path: z.string().min(1).max(300).regex(/^(company|installer|technician)\/[^/]+$/),
     folderId: driveId.optional(),

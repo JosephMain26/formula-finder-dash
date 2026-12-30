@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireMfa } from "@/lib/mfa.middleware";
 import { GatewayError, streamChatCompletion } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 import { buildPurposePrompt, changedExamples, cleanPurpose, itemsSummary, type PurposeExample } from "./emailPurpose";
@@ -9,7 +9,7 @@ import { buildPurposePrompt, changedExamples, cleanPurpose, itemsSummary, type P
  * user and never fails the send flow: without an answer the purpose simply starts empty.
  */
 export const suggestEmailPurpose = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((input: unknown) => z.object({ docId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const empty = { purpose: "", itemsSummary: "" };

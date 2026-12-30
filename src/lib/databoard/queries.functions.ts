@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { assertMfaToken } from "@/lib/mfa.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const AccessTokenSchema = z.string().min(1).max(4096);
@@ -22,6 +23,7 @@ async function resolveScope(accessToken: string) {
   }
 
   const userId = data.user.id;
+  await assertMfaToken(accessToken, userId);
   const { data: roleRows, error: rolesError } = await (supabaseAdmin as any)
     .from("user_roles")
     .select("role")

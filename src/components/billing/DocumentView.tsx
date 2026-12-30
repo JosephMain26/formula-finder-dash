@@ -61,7 +61,7 @@ export function DocumentView({ doc: docProp, open, onOpenChange, onUpdated }: Pr
     if (!open || paths.length === 0) { setPhotoUrls([]); return; }
     let active = true;
     Promise.all(
-      paths.map((p) => supabase.storage.from("check-photos").createSignedUrl(p, 3600).then(({ data }) => data?.signedUrl || "")),
+      paths.map((p) => supabase.storage.from("check-photos").createSignedUrl(p, 300).then(({ data }) => data?.signedUrl || "")),
     ).then((urls) => { if (active) setPhotoUrls(urls.filter(Boolean)); });
     return () => { active = false; };
   }, [open, doc?.photos]);

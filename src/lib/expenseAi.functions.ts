@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireMfa } from "@/lib/mfa.middleware";
 import { z } from "zod";
 import { processExpense } from "./expenseParse.server";
 
@@ -12,7 +12,7 @@ const ParseInput = z.object({ expenseId: z.string().uuid() });
  * managers get past the expense tables' access rules.
  */
 export const parseExpense = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((input: unknown) => ParseInput.parse(input))
   .handler(async ({ data, context }) => {
     let origin: string | undefined;

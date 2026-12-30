@@ -43,7 +43,7 @@ export const getPublicDocument = createServerFn({ method: "POST" })
     const photo_urls = (await Promise.all(
       (Array.isArray(photos) ? photos : []).filter((path): path is string => typeof path === "string" && !!path)
         .map(async (path) => {
-          const { data: signed } = await supabaseAdmin.storage.from("check-photos").createSignedUrl(path, 3600);
+          const { data: signed } = await supabaseAdmin.storage.from("check-photos").createSignedUrl(path, 300);
           return signed?.signedUrl || "";
         }),
     )).filter(Boolean);

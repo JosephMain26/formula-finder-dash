@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { loginGate, loginFailed } from "@/lib/mfa.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +34,8 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
+  const gate = useServerFn(loginGate);
+  const reportFailed = useServerFn(loginFailed);
   const [rememberMe, setRememberMe] = useState(() => {
     if (typeof window === "undefined") return true;
     const saved = localStorage.getItem(REMEMBER_KEY);
@@ -52,12 +56,24 @@ function AuthPage() {
     e.preventDefault();
     setBusy(true);
     applyRememberFlag(rememberMe);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    if (error) {
-      toast.error(error.message);
+    const mail = email.trim().toLowerCase();
+    // 5 wrong passwords lock sign-in for this account for 15 minutes.
+    const lock = await gate({ data: { email: mail } }).catch(() => ({ minutes: 0 }));
+    if (lock.minutes > 0) {
+      setBusy(false);
+      toast.error(`Too many wrong passwords. Try again in ${lock.minutes} minute${lock.minutes === 1 ? "" : "s"}.`);
       return;
     }
+    const { error } = await supabase.auth.signInWithPassword({ email: mail, password });
+    if (error) {
+      const failed = /invalid login credentials/i.test(error.message)
+        ? await reportFailed({ data: { email: mail } }).catch(() => null)
+        : null;
+      setBusy(false);
+      toast.error(failed?.locked ? "Too many wrong passwords. Sign-in is locked for 15 minutes." : error.message);
+      return;
+    }
+    setBusy(false);
     toast.success("Signed in");
     navigate({ to: "/" });
   }
@@ -146,8 +162,8 @@ function AuthPage() {
                   <Input id="su-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="su-pw">Password</Label>
-                  <Input id="su-pw" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <Label htmlFor="su-pw">Password (at least 10 characters)</Label>
+                  <Input id="su-pw" type="password" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
                 <Button type="submit" className="w-full" disabled={busy}>
                   {busy ? "Creating account…" : "Create Account"}

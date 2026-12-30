@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireMfa } from "@/lib/mfa.middleware";
 import { isHttpsEndpoint } from "./notificationTypes";
 import { getVapidKeys, pushAlert, pushTest } from "./push.server";
 
@@ -8,7 +8,7 @@ const key = z.string().min(16).max(200).regex(/^[A-Za-z0-9_-]+=*$/);
 
 /** The public half of the push keys, needed by the browser to subscribe. The private half never leaves the server. */
 export const getPushPublicKey = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .handler(async (): Promise<{ publicKey: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     return { publicKey: (await getVapidKeys(supabaseAdmin)).publicKey };
@@ -16,7 +16,7 @@ export const getPushPublicKey = createServerFn({ method: "GET" })
 
 /** Stores this browser for the signed-in user. A browser another user had turned on moves to the caller. */
 export const savePushSubscription = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((d: unknown) =>
     z.object({
       endpoint: z.string().max(2000).refine(isHttpsEndpoint, "Push endpoints must use https"),
@@ -37,7 +37,7 @@ export const savePushSubscription = createServerFn({ method: "POST" })
 
 /** Removes this browser for the signed-in user (their own rows only). */
 export const removePushSubscription = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((d: unknown) => z.object({ endpoint: z.string().max(2000) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean }> => {
     const { error } = await (context.supabase as any)
@@ -47,7 +47,7 @@ export const removePushSubscription = createServerFn({ method: "POST" })
 
 /** Sends a test notification to the caller's own devices only. */
 export const sendTestPush = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .handler(async ({ context }): Promise<{ sent: number; failed: number }> => {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -63,7 +63,7 @@ export const sendTestPush = createServerFn({ method: "POST" })
  * and the alert is claimed first, so calling this twice (or for an old alert) sends nothing.
  */
 export const pushAlertNow = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((d: unknown) => z.object({ alertId: z.string().uuid() }).parse(d))
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

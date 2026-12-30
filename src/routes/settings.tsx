@@ -26,6 +26,7 @@ import { MyProfileCard } from "@/components/MyProfileCard";
 import { AppearanceCard } from "@/components/theme/ThemeControls";
 import { DeleteAccountCard } from "@/components/DeleteAccountCard";
 import { NotificationsSettings } from "@/components/settings/NotificationsSettings";
+import { SecuritySettings } from "@/components/settings/SecuritySettings";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -129,6 +130,7 @@ function NotificationsOnlySettings() {
       </header>
       <main className="max-w-3xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
         <NotificationsSettings />
+        <div className="mt-4"><SecuritySettings /></div>
       </main>
     </div>
   );
@@ -318,6 +320,7 @@ function AdminSettings() {
             <MyProfileCard />
             <div className="mt-4 space-y-3">
               <AppearanceCard />
+              <SecuritySettings />
               <DeleteAccountCard />
               <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
                 <Link to="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground">Privacy Policy</Link>

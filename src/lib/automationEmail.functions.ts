@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireMfa } from "@/lib/mfa.middleware";
 import { z } from "zod";
 
 const EmailSchema = z.object({
@@ -10,7 +10,7 @@ const EmailSchema = z.object({
 
 /** Queue a transactional email triggered by an automation action. */
 export const sendAutomationEmail = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((input: unknown) => EmailSchema.parse(input))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

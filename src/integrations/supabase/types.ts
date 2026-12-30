@@ -1518,6 +1518,28 @@ export type Database = {
           },
         ]
       }
+      login_attempts: {
+        Row: {
+          email: string
+          failed: number
+          locked_until: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          email: string
+          failed?: number
+          locked_until?: string | null
+          updated_at?: string
+        }
+        Update: {
+          email?: string
+          failed?: number
+          locked_until?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       marketer_types: {
         Row: {
           created_at: string
@@ -1660,6 +1682,134 @@ export type Database = {
           webhook_set?: boolean
           whatsapp_enabled?: boolean
           whatsapp_number?: string | null
+        }
+        Relationships: []
+      }
+      mfa_email_codes: {
+        Row: {
+          attempts: number
+          code_hash: string
+          created_at: string
+          expires_at: string
+          id: string
+          session_id: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          session_id: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          session_id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mfa_sessions: {
+        Row: {
+          created_at: string
+          method: string
+          session_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          method: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          method?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mfa_settings: {
+        Row: {
+          method: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          method?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          method?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mfa_skips: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          id: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          id?: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mfa_trusted_devices: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          token_hash: string
+          user_agent: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          token_hash: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          token_hash?: string
+          user_agent?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -2529,6 +2679,7 @@ export type Database = {
           tech_name: string
         }[]
       }
+      mfa_ok: { Args: Record<PropertyKey, never>; Returns: boolean }
       move_to_dlq: {
         Args: {
           dlq_name: string
@@ -2546,6 +2697,8 @@ export type Database = {
           read_ct: number
         }[]
       }
+      revoke_user_sessions: { Args: { _user_id: string }; Returns: undefined }
+      tech_assigned_photo: { Args: { _path: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "manager" | "user" | "tech"

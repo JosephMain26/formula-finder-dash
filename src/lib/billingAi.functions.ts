@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireMfa } from "@/lib/mfa.middleware";
 import { GatewayError, streamResponse } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 
@@ -114,7 +114,7 @@ const JSON_SCHEMA = {
 } as const;
 
 export const parseBillingPrompt = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((input: unknown) => InputSchema.parse(input))
   .handler(async ({ data, context }) => {
     const [{ data: isAdmin }, { data: isMgr }] = await Promise.all([
@@ -244,7 +244,7 @@ const JOB_LINES_JSON_SCHEMA = {
  * lines with buildJobLines (src/lib/jobDocLink.ts) and the user reviews them in the editor.
  */
 export const draftJobLineItems = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((input: unknown) => JobLinesInput.parse(input))
   .handler(async ({ data, context }) => {
     const [{ data: isAdmin }, { data: isMgr }] = await Promise.all([

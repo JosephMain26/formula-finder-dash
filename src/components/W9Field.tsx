@@ -45,7 +45,7 @@ function displayName(path: string): string {
 
 export function W9Field({ entity, entityName, value, onChange, onParsed, onPreview, onBusy }: W9FieldProps) {
   const { isAdmin, isManager } = useAuth();
-  const canManage = isAdmin || isManager;
+  const canManage = isAdmin;
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -92,7 +92,7 @@ export function W9Field({ entity, entityName, value, onChange, onParsed, onPrevi
   useEffect(() => {
     let active = true;
     if (!value || !canManage) { callbacks.current.onPreview(""); return; }
-    supabase.storage.from(BUCKET).createSignedUrl(value, 3600).then(({ data, error }) => {
+    supabase.storage.from(BUCKET).createSignedUrl(value, 300).then(({ data, error }) => {
       if (active) {
         callbacks.current.onPreview(data?.signedUrl || "");
         if (error) toast.error("Could not preview the W9. Use View or try again.");

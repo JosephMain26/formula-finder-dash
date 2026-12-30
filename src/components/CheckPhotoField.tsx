@@ -29,7 +29,7 @@ export function CheckPhotoField({ label, value, onChange, required }: CheckPhoto
   useEffect(() => {
     let active = true;
     if (!value) { setPreview(null); return; }
-    supabase.storage.from(BUCKET).createSignedUrl(value, 3600).then(({ data }) => {
+    supabase.storage.from(BUCKET).createSignedUrl(value, 300).then(({ data }) => {
       if (active) setPreview(data?.signedUrl ?? null);
     });
     return () => { active = false; };

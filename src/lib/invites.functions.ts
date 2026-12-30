@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { assertMfaToken } from "./mfa.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const AccessTokenSchema = z.string().min(1).max(4096);
@@ -25,6 +26,7 @@ async function getAdminUserId(accessToken: string) {
   if (error || !data.user) {
     throw new Error("Your session has expired. Please sign in again.");
   }
+  await assertMfaToken(accessToken, data.user.id);
 
   const { data: roleRow, error: roleError } = await (supabaseAdmin as any)
     .from("user_roles")
@@ -124,6 +126,7 @@ export const deleteUser = createServerFn({ method: "POST" })
     const { data: caller, error: callerErr } = await supabaseAdmin.auth.getUser(data.accessToken);
     if (callerErr || !caller.user) throw new Error("Your session has expired. Please sign in again.");
     const callerId = caller.user.id;
+    await assertMfaToken(data.accessToken, callerId);
 
     if (callerId === data.userId) throw new Error("You cannot delete your own account.");
 

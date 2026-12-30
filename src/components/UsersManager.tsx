@@ -8,7 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Trash2, Plus, Send, RotateCw, X, Lock, Pencil } from "lucide-react";
+import { Trash2, Plus, Send, RotateCw, X, Lock, Pencil, LogOut, KeyRound } from "lucide-react";
+import { adminSignOutUser, adminSkipCodeOnce } from "@/lib/mfa.functions";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { inviteUser, resendInvite, cancelInvite, deleteUser } from "@/lib/invites.functions";
@@ -54,7 +55,17 @@ function getErrorMessage(error: unknown, fallback: string) {
 }
 
 export function UsersManager() {
-  const { session, user: currentUser, can } = useAuth();
+  const { session, user: currentUser, can, isAdmin } = useAuth();
+  const signOutUserFn = useServerFn(adminSignOutUser);
+  const skipCodeFn = useServerFn(adminSkipCodeOnce);
+  async function securityAction(fn: typeof signOutUserFn, userId: string, done: string) {
+    try {
+      const r = await fn({ data: { userId } });
+      if (r.ok) toast.success(done); else toast.error("That didn't work. Please try again.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "That didn't work. Please try again.");
+    }
+  }
   const canDeleteUsers = can("users.delete");
   const [deletingProfile, setDeletingProfile] = useState<Profile | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
@@ -481,6 +492,18 @@ export function UsersManager() {
                       <Button variant="ghost" size="sm" onClick={() => setEditingProfile(p)} className="h-9 shrink-0">
                         <Pencil className="h-4 w-4 mr-1" /> Edit
                       </Button>
+                      {isAdmin && currentUser?.id !== p.id && (
+                        <>
+                          <Button variant="ghost" size="sm" className="h-9 shrink-0" title="Let this user skip the sign-in code once"
+                            onClick={() => securityAction(skipCodeFn, p.id, "They can skip the code on their next sign-in.")}>
+                            <KeyRound className="h-4 w-4 mr-1" /> Skip code once
+                          </Button>
+                          <Button variant="ghost" size="sm" className="h-9 shrink-0" title="Sign this user out of all devices"
+                            onClick={() => securityAction(signOutUserFn, p.id, "User signed out of all devices.")}>
+                            <LogOut className="h-4 w-4 mr-1" /> Sign out
+                          </Button>
+                        </>
+                      )}
                       {canDeleteUsers && currentUser?.id !== p.id && (
                         <Button
                           variant="ghost"

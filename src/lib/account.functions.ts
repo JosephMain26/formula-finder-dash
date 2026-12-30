@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireMfa } from "@/lib/mfa.middleware";
 
 // Business records stay; only the link to the deleted person is cleared.
 const UNLINK: [table: string, column: string][] = [
@@ -16,12 +16,13 @@ const UNLINK: [table: string, column: string][] = [
   ["vendors", "created_by"],
   ["messaging_settings", "updated_by"],
   ["pending_invites", "invited_by"],
+  ["mfa_skips", "granted_by"],
   ["technicians", "user_id"],
 ];
 
 /** Permanently deletes the signed-in user's own account. */
 export const deleteMyAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((d: unknown) => z.object({ confirm: z.literal("DELETE") }).parse(d))
   .handler(async ({ context }): Promise<{ ok: true } | { ok: false; error: string }> => {
     const userId = context.userId;
@@ -50,7 +51,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       }
     }
 
-    for (const [table, column] of [["push_subscriptions", "user_id"], ["home_views", "user_id"], ["user_preferences", "user_id"], ["user_roles", "user_id"], ["profiles", "id"]] as const) {
+    for (const [table, column] of [["mfa_sessions", "user_id"], ["mfa_email_codes", "user_id"], ["mfa_trusted_devices", "user_id"], ["mfa_settings", "user_id"], ["mfa_skips", "user_id"], ["push_subscriptions", "user_id"], ["home_views", "user_id"], ["user_preferences", "user_id"], ["user_roles", "user_id"], ["profiles", "id"]] as const) {
       const { error } = await admin.from(table).delete().eq(column, userId);
       if (error) {
         console.error("deleteMyAccount cleanup failed", table, error.message);

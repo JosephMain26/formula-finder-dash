@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireMfa } from "@/lib/mfa.middleware";
 
 const TWILIO_API = "https://api.twilio.com/2010-04-01";
 const authHeader = (sid: string, token: string) => `Basic ${btoa(`${sid}:${token}`)}`;
@@ -24,7 +24,7 @@ export type MessagingStatus = {
 };
 
 export const getMessagingReady = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .handler(async () => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
@@ -39,7 +39,7 @@ export const getMessagingReady = createServerFn({ method: "GET" })
   });
 
 export const getMessagingStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .handler(async ({ context }): Promise<MessagingStatus> => {
     await assertAdmin(context.supabase, context.userId);
     const { data } = await context.supabase
@@ -74,7 +74,7 @@ const ConnectSchema = z.object({
 });
 
 export const connectProvider = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((i: unknown) => ConnectSchema.parse(i))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -106,7 +106,7 @@ export const connectProvider = createServerFn({ method: "POST" })
 export type ProviderNumber = { sid: string; phoneNumber: string; friendlyName: string; smsCapable: boolean };
 
 export const listProviderNumbers = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .handler(async ({ context }): Promise<{ numbers: ProviderNumber[] }> => {
     await assertAdmin(context.supabase, context.userId);
     const { data: cfg } = await context.supabase
@@ -138,7 +138,7 @@ const SelectNumberSchema = z.object({
 });
 
 export const selectProviderNumber = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((i: unknown) => SelectNumberSchema.parse(i))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -188,7 +188,7 @@ const WhatsAppSchema = z.object({
 });
 
 export const updateWhatsAppSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((i: unknown) => WhatsAppSchema.parse(i))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -212,7 +212,7 @@ const TestSchema = z.object({
 });
 
 export const sendTestMessage = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((i: unknown) => TestSchema.parse(i))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -247,7 +247,7 @@ export const sendTestMessage = createServerFn({ method: "POST" })
   });
 
 export const disconnectProvider = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { error } = await context.supabase.from("messaging_settings").delete().eq("id", "default");

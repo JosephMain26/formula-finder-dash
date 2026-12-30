@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireMfa } from "@/lib/mfa.middleware";
 
 const TWILIO = "https://connector-gateway.lovable.dev/twilio";
 const TWILIO_API = "https://api.twilio.com/2010-04-01";
@@ -15,7 +15,7 @@ const SendSchema = z.object({
 });
 
 export const sendDispatch = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((i: unknown) => SendSchema.parse(i))
   .handler(async ({ data, context }) => {
     const to = data.phone.replace(/[^\d+]/g, "");
@@ -73,7 +73,7 @@ const AgentSchema = z.object({
 
 /** AI assistant: drafts a short message to a technician/sub based on the thread and the user's instruction. */
 export const agentDraft = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireMfa])
   .inputValidator((i: unknown) => AgentSchema.parse(i))
   .handler(async ({ data }) => {
     const key = process.env.LOVABLE_API_KEY;

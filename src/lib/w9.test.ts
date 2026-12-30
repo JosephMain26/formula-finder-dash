@@ -4,7 +4,7 @@ import { canManageW9, mergeEmptyFields, normalizeW9, w9Schema } from "./w9";
 
 describe("W9 auto-fill", () => {
   it("allows admins to read private W9 details", () => assert.equal(canManageW9(true, false), true));
-  it("allows managers to read private W9 details", () => assert.equal(canManageW9(false, true), true));
+  it("denies managers access to private W9 details", () => assert.equal(canManageW9(false, true), false));
   it("denies other roles access to private W9 details", () => assert.equal(canManageW9(false, false), false));
   it("fills empty fields without replacing entered contact values", () => {
     assert.deepEqual(mergeEmptyFields({ name: "Joseph", email: "", phone: "555" }, { name: "W9 name", email: "joseph@example.com", phone: "999" }), { name: "Joseph", email: "joseph@example.com", phone: "555" });
