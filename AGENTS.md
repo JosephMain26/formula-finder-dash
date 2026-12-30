@@ -32,4 +32,4 @@
 - Job date + time are New York wall-clock time: convert on the server with `src/lib/jobTime.ts` (tested), never `new Date(date + "T" + time)`.
 - `/settings` is open to every role, but non-admins get only `NotificationsSettings` and `SecuritySettings`; keep every other section inside `AdminSettings` so it neither renders nor loads for them.
 - Invoice payments: `invoice_payments` rows; a trigger keeps `billing_documents.amount_paid`, never write it there. Balance/status rules: pure `src/lib/invoicePayments.ts` (tested).
-- Two-step sign-in (`src/lib/mfa.server.ts`): a session is verified by its `mfa_sessions` row; every table, new ones included, needs the restrictive `mfa_required` policy (`mfa_ok()`). Server functions use `requireMfa`. W-9 files are admin-only; `w9-forms`/`check-photos` links last 300s.
+- Two-step sign-in (`src/lib/mfa.server.ts`): a session is verified by its `mfa_sessions` row; every table, new ones included, needs the restrictive `mfa_required` policy (`mfa_ok()`). Server functions use `requireMfa`. W-9 files: admin-only; W-9/check-photo links last 300s.
