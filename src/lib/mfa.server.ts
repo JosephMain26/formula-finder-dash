@@ -27,6 +27,37 @@ function sessionIdOf(claims: Claims): string {
   return sid;
 }
 
+const BLOCKED = "This email address is blocked.";
+
+export async function isBlockedEmail(email: string): Promise<boolean> {
+  const mail = email.trim().toLowerCase();
+  if (!mail) return false;
+  const { data } = await admin.from("blocked_emails").select("email").eq("email", mail).maybeSingle();
+  return !!data;
+}
+
+/** A blocked address never gets (or keeps) a verified session. */
+async function blockedSession(userId: string, claims: Claims): Promise<boolean> {
+  if (!(await isBlockedEmail(String(claims["email"] ?? "")))) return false;
+  await admin.rpc("revoke_user_sessions", { _user_id: userId });
+  return true;
+}
+
+/** Blocks an address and signs out every account that uses it. */
+export async function blockEmail(email: string): Promise<boolean> {
+  const { error } = await admin.from("blocked_emails").upsert({ email }, { onConflict: "email" });
+  if (error) return false;
+  await admin.from("pending_invites").delete().ilike("email", email).is("accepted_at", null);
+  const { data: users } = await admin.from("profiles").select("id").ilike("email", email);
+  for (const u of users ?? []) await admin.rpc("revoke_user_sessions", { _user_id: u.id });
+  return true;
+}
+
+export async function unblockEmail(email: string): Promise<boolean> {
+  const { error } = await admin.from("blocked_emails").delete().eq("email", email);
+  return !error;
+}
+
 async function isPassed(userId: string, sid: string): Promise<boolean> {
   const { data } = await admin.from("mfa_sessions").select("session_id").eq("session_id", sid).eq("user_id", userId).maybeSingle();
   return !!data;
@@ -63,6 +94,7 @@ async function rememberDevice(userId: string) {
 export async function mfaState(userId: string, claims: Claims): Promise<{ passed: boolean; auto: boolean; method: MfaMethod }> {
   const sid = sessionIdOf(claims);
   const method = await methodOf(userId);
+  if (await blockedSession(userId, claims)) return { passed: false, auto: false, method };
   if (await isPassed(userId, sid)) return { passed: true, auto: false, method };
 
   // The password (or Google) step succeeded, so the wrong-password counter starts over.
@@ -92,6 +124,7 @@ export async function sendEmailCode(userId: string, claims: Claims): Promise<{ o
   const sid = sessionIdOf(claims);
   const email = String(claims["email"] ?? "");
   if (!email) return { ok: false, retryIn: 0, error: "Your account has no email address." };
+  if (await blockedSession(userId, claims)) return { ok: false, retryIn: 0, error: BLOCKED };
   if ((await methodOf(userId)) === "totp") return { ok: false, retryIn: 0, error: "Use your authenticator app." };
 
   const { data: last } = await admin.from("mfa_email_codes").select("created_at").eq("user_id", userId)
@@ -125,6 +158,7 @@ export async function sendEmailCode(userId: string, claims: Claims): Promise<{ o
 
 export async function verifyEmailCode(userId: string, claims: Claims, code: string, remember: boolean): Promise<{ ok: boolean; error?: string }> {
   const sid = sessionIdOf(claims);
+  if (await blockedSession(userId, claims)) return { ok: false, error: BLOCKED };
   const { data: row } = await admin.from("mfa_email_codes").select("id, code_hash, attempts, expires_at")
     .eq("user_id", userId).eq("session_id", sid).is("used_at", null)
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -150,6 +184,7 @@ export async function verifyEmailCode(userId: string, claims: Claims, code: stri
 
 /** After the authenticator code was accepted by the sign-in service (the session is then "aal2"). */
 export async function completeTotp(userId: string, claims: Claims, remember: boolean): Promise<{ ok: boolean; error?: string }> {
+  if (await blockedSession(userId, claims)) return { ok: false, error: BLOCKED };
   if (claims["aal"] !== "aal2") return { ok: false, error: "Enter the code from your authenticator app." };
   await markPassed(userId, sessionIdOf(claims), "totp");
   if (remember) await rememberDevice(userId);

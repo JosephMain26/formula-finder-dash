@@ -8,8 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Trash2, Plus, Send, RotateCw, X, Lock, Pencil, LogOut, KeyRound } from "lucide-react";
-import { adminSignOutUser, adminSkipCodeOnce } from "@/lib/mfa.functions";
+import { Trash2, Plus, Send, RotateCw, X, Lock, Pencil, LogOut, KeyRound, Ban } from "lucide-react";
+import { adminSignOutUser, adminSkipCodeOnce, adminBlockEmail, adminUnblockEmail } from "@/lib/mfa.functions";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { inviteUser, resendInvite, cancelInvite, deleteUser } from "@/lib/invites.functions";
@@ -58,6 +58,26 @@ export function UsersManager() {
   const { session, user: currentUser, can, isAdmin } = useAuth();
   const signOutUserFn = useServerFn(adminSignOutUser);
   const skipCodeFn = useServerFn(adminSkipCodeOnce);
+  const blockFn = useServerFn(adminBlockEmail);
+  const unblockFn = useServerFn(adminUnblockEmail);
+  const [blocked, setBlocked] = useState<{ email: string }[]>([]);
+  const [blockInput, setBlockInput] = useState("");
+  const [blockingEmail, setBlockingEmail] = useState<string | null>(null);
+  async function loadBlocked() {
+    const { data } = await (supabase as any).from("blocked_emails").select("email").order("created_at", { ascending: false });
+    setBlocked(data || []);
+  }
+  async function setEmailBlocked(email: string, block: boolean) {
+    try {
+      const r = await (block ? blockFn : unblockFn)({ data: { email } });
+      if (!r.ok) throw new Error("That didn't work. Please try again.");
+      toast.success(block ? "Email blocked" : "Email unblocked");
+      setBlockInput("");
+      void loadBlocked();
+    } catch (err) {
+      toast.error(err instanceof Error && !err.message.startsWith("[") ? err.message : "Enter a valid email address.");
+    }
+  }
   async function securityAction(fn: typeof signOutUserFn, userId: string, done: string) {
     try {
       const r = await fn({ data: { userId } });
@@ -192,6 +212,7 @@ export function UsersManager() {
     });
     setRoles(map);
     setSeeds(s || []);
+    if (isAdmin) void loadBlocked();
     setPending(inv || []);
     setPermissions(perms || []);
     setCustomRoles(cust || []);
@@ -502,6 +523,12 @@ export function UsersManager() {
                             onClick={() => securityAction(signOutUserFn, p.id, "User signed out of all devices.")}>
                             <LogOut className="h-4 w-4 mr-1" /> Sign out
                           </Button>
+                          {p.email && (
+                            <Button variant="ghost" size="sm" className="h-9 shrink-0 text-destructive hover:text-destructive" title="Block this email from signing in"
+                              onClick={() => setBlockingEmail(String(p.email).trim().toLowerCase())}>
+                              <Ban className="h-4 w-4 mr-1" /> Block email
+                            </Button>
+                          )}
                         </>
                       )}
                       {canDeleteUsers && currentUser?.id !== p.id && (
@@ -598,6 +625,38 @@ export function UsersManager() {
         </CardContent>
       </Card>
 
+      {isAdmin && (
+        <Card>
+          <CardHeader><CardTitle>Blocked Emails</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              A blocked email can't sign up or sign in, even with Google. You can block an email that has no account yet.
+            </p>
+            <div className="space-y-2">
+              {blocked.map((b) => (
+                <div key={b.email} className="flex items-center gap-2 border rounded-md p-2">
+                  <span className="flex-1 min-w-0 text-sm truncate">{b.email}</span>
+                  <Button variant="ghost" size="sm" onClick={() => setEmailBlocked(b.email, false)} className="h-9 shrink-0">Unblock</Button>
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                type="email"
+                placeholder="email@example.com"
+                value={blockInput}
+                onChange={(e) => setBlockInput(e.target.value)}
+                className="flex-1 h-9"
+              />
+              <Button size="sm" variant="destructive" disabled={!blockInput.trim()} className="shrink-0"
+                onClick={() => setBlockingEmail(blockInput.trim().toLowerCase())}>
+                <Ban className="h-4 w-4 mr-1" /> Block
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* PRE-SEEDED ADMINS */}
       <Card>
         <CardHeader><CardTitle>Pre-seeded Admin Emails</CardTitle></CardHeader>
@@ -671,6 +730,27 @@ export function UsersManager() {
       </Dialog>
 
       {/* DELETE USER CONFIRM */}
+      <AlertDialog open={!!blockingEmail} onOpenChange={(o) => !o && setBlockingEmail(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Block this email?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-medium text-foreground">{blockingEmail}</span> will be signed out of all devices and won't be able
+              to sign in or sign up until you unblock it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => { if (blockingEmail) void setEmailBlocked(blockingEmail, true); }}
+            >
+              Block email
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={!!deletingProfile} onOpenChange={(o) => !o && !deleteSubmitting && setDeletingProfile(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

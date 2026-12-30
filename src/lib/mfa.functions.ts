@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireMfa } from "./mfa.middleware";
 import {
   mfaState, sendEmailCode, verifyEmailCode, completeTotp, methodOf, hasTotp, setMethod, removeTotp,
-  revokeSessions, forgetThisDevice, grantSkip, loginLockMinutes, loginFailure,
+  revokeSessions, forgetThisDevice, grantSkip, loginLockMinutes, loginFailure, isBlockedEmail, blockEmail, unblockEmail,
 } from "./mfa.server";
 
 type Claims = Record<string, unknown>;
@@ -73,10 +73,27 @@ export const adminSkipCodeOnce = createServerFn({ method: "POST" })
     return { ok: await grantSkip(data.userId, context.userId) };
   });
 
+export const adminBlockEmail = createServerFn({ method: "POST" })
+  .middleware([requireMfa])
+  .inputValidator(emailInput)
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context);
+    if (String((context.claims as Claims)["email"] ?? "").toLowerCase() === data.email) throw new Error("You cannot block your own email.");
+    return { ok: await blockEmail(data.email) };
+  });
+
+export const adminUnblockEmail = createServerFn({ method: "POST" })
+  .middleware([requireMfa])
+  .inputValidator(emailInput)
+  .handler(async ({ context, data }) => {
+    await requireAdmin(context);
+    return { ok: await unblockEmail(data.email) };
+  });
+
 // Sign-in form lockout (5 wrong passwords = 15 minutes). Public: nobody is signed in yet.
 export const loginGate = createServerFn({ method: "POST" })
   .inputValidator(emailInput)
-  .handler(async ({ data }) => ({ minutes: await loginLockMinutes(data.email) }));
+  .handler(async ({ data }) => ({ minutes: await loginLockMinutes(data.email), blocked: await isBlockedEmail(data.email) }));
 
 export const loginFailed = createServerFn({ method: "POST" })
   .inputValidator(emailInput)

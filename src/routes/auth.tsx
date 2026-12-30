@@ -58,7 +58,12 @@ function AuthPage() {
     applyRememberFlag(rememberMe);
     const mail = email.trim().toLowerCase();
     // 5 wrong passwords lock sign-in for this account for 15 minutes.
-    const lock = await gate({ data: { email: mail } }).catch(() => ({ minutes: 0 }));
+    const lock = await gate({ data: { email: mail } }).catch(() => ({ minutes: 0, blocked: false }));
+    if (lock.blocked) {
+      setBusy(false);
+      toast.error("This email address is blocked.");
+      return;
+    }
     if (lock.minutes > 0) {
       setBusy(false);
       toast.error(`Too many wrong passwords. Try again in ${lock.minutes} minute${lock.minutes === 1 ? "" : "s"}.`);
@@ -81,6 +86,12 @@ function AuthPage() {
   async function handleSignUp(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+    const gateRes = await gate({ data: { email: email.trim().toLowerCase() } }).catch(() => ({ blocked: false }));
+    if (gateRes.blocked) {
+      setBusy(false);
+      toast.error("This email address is blocked.");
+      return;
+    }
     const { error } = await supabase.auth.signUp({
       email: email.trim(),
       password,

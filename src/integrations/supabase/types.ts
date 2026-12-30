@@ -404,6 +404,22 @@ export type Database = {
           },
         ]
       }
+      blocked_emails: {
+        Row: {
+          created_at: string
+          email: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+        }
+        Relationships: []
+      }
       clients: {
         Row: {
           address: string | null

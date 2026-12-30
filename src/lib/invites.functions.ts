@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { assertMfaToken } from "./mfa.server";
+import { assertMfaToken, isBlockedEmail } from "./mfa.server";
+import { purgeUserData } from "./account.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const AccessTokenSchema = z.string().min(1).max(4096);
@@ -46,6 +47,7 @@ export const inviteUser = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const userId = await getAdminUserId(data.accessToken);
     const email = data.email.trim().toLowerCase();
+    if (await isBlockedEmail(email)) throw new Error("This email address is blocked. Unblock it first.");
 
     const builtIn = new Set(["admin", "manager", "user"]);
     if (!builtIn.has(data.role)) {
@@ -150,8 +152,12 @@ export const deleteUser = createServerFn({ method: "POST" })
       if ((count ?? 0) <= 1) throw new Error("Cannot delete the last remaining admin.");
     }
 
-    await (supabaseAdmin as any).from("user_roles").delete().eq("user_id", data.userId);
-    await (supabaseAdmin as any).from("user_preferences").delete().eq("user_id", data.userId);
+    // Business records stay (their text names are kept); only the links and personal rows go.
+    const failed = await purgeUserData(data.userId);
+    if (failed) {
+      console.error("deleteUser cleanup failed", failed);
+      throw new Error("We couldn't delete this user. Please try again.");
+    }
 
     const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
     if (delErr) throw new Error(delErr.message);

@@ -1,24 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireMfa } from "@/lib/mfa.middleware";
-
-// Business records stay; only the link to the deleted person is cleared.
-const UNLINK: [table: string, column: string][] = [
-  ["automations", "created_by"],
-  ["billing_documents", "created_by"],
-  ["clients", "created_by"],
-  ["dispatch_messages", "created_by"],
-  ["expense_accounts", "created_by"],
-  ["expenses", "created_by"],
-  ["invoice_payments", "created_by"],
-  ["report_automations", "created_by"],
-  ["sender_profiles", "created_by"],
-  ["vendors", "created_by"],
-  ["messaging_settings", "updated_by"],
-  ["pending_invites", "invited_by"],
-  ["mfa_skips", "granted_by"],
-  ["technicians", "user_id"],
-];
+import { purgeUserData } from "./account.server";
 
 /** Permanently deletes the signed-in user's own account. */
 export const deleteMyAccount = createServerFn({ method: "POST" })
@@ -43,20 +26,10 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       }
     }
 
-    for (const [table, column] of UNLINK) {
-      const { error } = await admin.from(table).update({ [column]: null }).eq(column, userId);
-      if (error) {
-        console.error("deleteMyAccount unlink failed", table, error.message);
-        return { ok: false, error: "We couldn't delete your account. Please try again or contact support." };
-      }
-    }
-
-    for (const [table, column] of [["mfa_sessions", "user_id"], ["mfa_email_codes", "user_id"], ["mfa_trusted_devices", "user_id"], ["mfa_settings", "user_id"], ["mfa_skips", "user_id"], ["push_subscriptions", "user_id"], ["home_views", "user_id"], ["user_preferences", "user_id"], ["user_roles", "user_id"], ["profiles", "id"]] as const) {
-      const { error } = await admin.from(table).delete().eq(column, userId);
-      if (error) {
-        console.error("deleteMyAccount cleanup failed", table, error.message);
-        return { ok: false, error: "We couldn't delete your account. Please try again or contact support." };
-      }
+    const failed = await purgeUserData(userId);
+    if (failed) {
+      console.error("deleteMyAccount cleanup failed", failed);
+      return { ok: false, error: "We couldn't delete your account. Please try again or contact support." };
     }
 
     const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
